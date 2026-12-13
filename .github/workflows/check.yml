@@ -1,0 +1,14 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j2 test CXXFLAGS="-O2 -Werror"
+      - name: Validate sample stream
+        run: |
+          build/edgescope --count 3 --interval-ms 250 > "$RUNNER_TEMP/samples"
+          node -e 'const rows=require("fs").readFileSync(process.argv[1],"utf8").trim().split("\n").map(JSON.parse);require("assert")(rows.length===3 && rows.every((s,i)=>s.schema==="edgescope/1" && s.seq===i+1 && (!i || s.mono_ms>rows[i-1].mono_ms)))' "$RUNNER_TEMP/samples"

@@ -1,0 +1,84 @@
+#include "core.hpp"
+#include <chrono>
+#include <csignal>
+#include <cstring>
+#include <iostream>
+#include <poll.h>
+#include <sys/utsname.h>
+#include <unistd.h>
+
+namespace {
+using namespace edge;
+using namespace std::chrono;
+volatile std::sig_atomic_t stopping = 0;
+void stop(int) { stopping = 1; }
+
+void usage() {
+    std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
+              << "  --interval-ms 250..60000  default 1000\n"
+              << "  --count N                 exit after N samples\n"
+              << "  --pipe                    exit when stdin closes\n";
+}
+
+Options parse(int argc, char** argv) {
+    Options opt;
+    for (int i = 1; i < argc; ++i) {
+        string arg = argv[i];
+        if (arg == "--pipe") { opt.pipe = true; continue; }
+        if (++i == argc) throw std::invalid_argument("missing option value");
+        string value = argv[i];
+        if (arg == "--count") opt.count = parse_int(value, 1, 10000000);
+        else if (arg == "--interval-ms") opt.interval = parse_int(value, 250, 60000);
+        else throw std::invalid_argument("unknown option");
+    }
+    return opt;
+}
+
+bool wait_until_tick(steady_clock::time_point deadline, bool check_pipe) {
+    while (!stopping) {
+        auto left = ceil<milliseconds>(deadline - steady_clock::now()).count();
+        if (left <= 0) return true;
+        pollfd fd{STDIN_FILENO, POLLIN, 0};
+        int rc = poll(&fd, check_pipe ? 1 : 0, static_cast<int>(std::min<long long>(left, 500)));
+        if (rc < 0 && errno != EINTR) throw std::runtime_error("poll failed");
+        if (rc > 0) return false; // one-way stream; any input ends the session
+    }
+    return false;
+}
+
+int run(const Options& opt) {
+    utsname info{};
+    if (uname(&info)) throw std::runtime_error("uname failed");
+    Object host;
+    host.add("arch", quote(info.machine));
+    host.add("kernel", quote(info.release));
+    auto deadline = steady_clock::now();
+    for (uint64_t seq = 1; !stopping; ++seq) {
+        auto now = steady_clock::now();
+        auto ms = duration_cast<milliseconds>(now.time_since_epoch()).count();
+        Object sample;
+        sample.add("schema", quote("edgescope/1"));
+        sample.add("seq", std::to_string(seq));
+        sample.add("mono_ms", std::to_string(ms));
+        sample.add("host", host.str());
+        std::cout << sample.str() << '\n' << std::flush;
+        if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
+        deadline += milliseconds(opt.interval);
+        if (deadline <= steady_clock::now()) deadline = steady_clock::now() + milliseconds(opt.interval);
+        if (!wait_until_tick(deadline, opt.pipe)) break;
+    }
+    return 0;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc == 2 && !std::strcmp(argv[1], "--help")) { usage(); return 0; }
+    std::signal(SIGINT, stop);
+    std::signal(SIGTERM, stop);
+    std::signal(SIGPIPE, SIG_IGN);
+    try { return run(parse(argc, argv)); }
+    catch (const std::exception& error) {
+        std::cerr << "edgescope: " << error.what() << '\n';
+        return 2;
+    }
+}

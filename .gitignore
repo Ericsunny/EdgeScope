@@ -1,0 +1,8 @@
+/build/
+/local/
+*.local.json
+*.tar
+*.zip
+*.ndjson
+node_modules/
+.DS_Store
