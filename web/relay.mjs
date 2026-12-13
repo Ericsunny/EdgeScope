@@ -39,9 +39,12 @@ export function profiles(config) {
       args.push('--'+key, String(val))
     }
     const native=d.camera==='native'
+    if (d.cameraDetail!==undefined && (typeof d.cameraDetail!=='boolean' || !native))
+      throw Error('cameraDetail requires a native camera')
     if (native) {
       if (!d.target?.pid && !d.target?.unit) throw Error('Native camera needs supervisor PID or unit')
       args.push('--camera')
+      if (d.cameraDetail) args.push('--camera-detail')
     }
     const run = local ? [binary,...args] : ['ssh','-T','-o','BatchMode=yes',
       '-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','-o','ConnectTimeout=6',

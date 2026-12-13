@@ -39,6 +39,13 @@ static_assert(v2_bytes==480 && v3_bytes==576 && sizeof(Snapshot)==616 && offseto
 int find_owner(const Options&,const Files&);
 bool valid(const Snapshot&,int owner,uint64_t now);
 bool receive(int fd,int owner,Snapshot&);
-string encode(const Snapshot&,uint64_t now);
-string collect(const Options&);
+// Keep only counters. Never reuse diagnostics or descriptors across samples.
+class DetailDemand {
+    uint64_t instance=0, opened=0, sealed=0, failed=0, refused=0;
+    int recorder=0;
+public:
+    bool sample(const Snapshot&,bool force=false);
+};
+string encode(const Snapshot&,uint64_t now,bool detail=false);
+string collect(const Options&,DetailDemand&);
 }

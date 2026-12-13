@@ -22,6 +22,7 @@ void usage() {
               << "  --interval-ms 250..60000  default 1000\n"
               << "  --count N                 exit after N samples\n"
               << "  --camera                  read local v4/v3/v2 via --unit or supervisor --pid\n"
+              << "  --camera-detail           inspect recorder descriptors even while idle\n"
               << "  --gpu-busy                read potentially blocking GPU utilisation\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
               << "  --pipe                    exit when stdin closes\n"
@@ -33,6 +34,7 @@ Options parse(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         string arg = argv[i];
         if (arg == "--camera") { opt.camera=true; continue; }
+        if (arg == "--camera-detail") { opt.camera_detail=true; continue; }
         if (arg == "--bsp") { opt.bsp=true; continue; }
         if (arg == "--gpu-busy") { opt.gpu_busy=true; continue; }
         if (arg == "--pipe") { opt.pipe = true; continue; }
@@ -44,6 +46,8 @@ Options parse(int argc, char** argv) {
             set_target(opt, arg.substr(2), value);
         else throw std::invalid_argument("unknown option");
     }
+    if (opt.camera_detail && !opt.camera)
+        throw std::invalid_argument("--camera-detail requires --camera");
     if (opt.camera && opt.selector!="pid" && opt.selector!="unit")
         throw std::invalid_argument("--camera requires supervisor --pid or --unit");
     return opt;
@@ -69,6 +73,7 @@ int run(const Options& opt) {
     host.add("kernel", quote(info.release));
     System system(opt);
     Rockchip chip;
+    camera::DetailDemand demand;
     host.add("platform",chip.platform());
     auto deadline = steady_clock::now();
     for (uint64_t seq = 1; !stopping; ++seq) {
@@ -82,7 +87,7 @@ int run(const Options& opt) {
         sample.add("linux", system.collect(ms));
         sample.add("rockchip", chip.collect(ms,opt.gpu_busy));
         if (opt.bsp) sample.add("bsp",bsp({}));
-        if (opt.camera) sample.add("camera",camera::collect(opt));
+        if (opt.camera) sample.add("camera",camera::collect(opt,demand));
         std::cout << sample.str() << '\n' << std::flush;
         if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
         deadline += milliseconds(opt.interval);

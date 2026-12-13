@@ -74,4 +74,10 @@ For troubleshooting, verify that both computers have the expected binary digest 
 
 Load `examples/frames.csv` as A in Offline analysis and jump to the next incident at 40 ms. Try `examples/a.csv` and `examples/b.csv` with at least three observations per side. Add the age P95 rule, then select mean main FPS with higher values preferred. The provided samples isolate an age increase at constant FPS. Rules persist only for the current file selection.
 
-The native reader tries v3 before v2. Admission may remain unknown on older publishers. The platform adapter is selected from device tree. A false availability flag may reflect permissions or a missing observation. [Diagnostic formats, CLI usage and validation](diagnostics.md)
+The native reader tries v4, v3 and then v2. Admission may remain unknown on older publishers. The platform adapter is selected from device tree. A false availability flag may reflect permissions or a missing observation. [Diagnostic formats, CLI usage and validation](diagnostics.md)
+
+### Native camera detail / 原生相机详情
+
+With P1 and later, the 1 Hz core status, pre-roll, result age and available storage evidence stay live. Descriptor inspection runs when clients, events, queued bytes, writer activity or pressure require it, and once on observed event counter changes in the same recorder instance. Idle diagnostics are null. No previous detail is copied forward. Use `--camera --camera-detail` with a unit or supervisor PID, or set `"cameraDetail": true` on a native gateway profile, for persistent detail including idle periods. This may add descriptor and TCP table work. Keep this field absent for older agents.
+
+从 P1 开始，核心状态、预录、结果年龄和可用存储证据保持 1 Hz。仅在有客户端、事件、排队数据、写入活动或压力时遍历描述符。同一录像实例的开段、封段、失败或拒绝计数变化也触发一次检查。空闲详情为 null，不复用旧值。需要持续查看时，指定服务或监督器 PID 后使用 `--camera --camera-detail`，也可在原生网关配置中设置 `"cameraDetail": true`，代价是额外的描述符和 TCP 表访问。旧采集器省略该配置。

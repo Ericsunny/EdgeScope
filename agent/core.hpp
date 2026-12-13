@@ -72,6 +72,7 @@ struct Options {
     bool camera = false;
     bool bsp = false;
     bool gpu_busy = false;
+    bool camera_detail = false;
     string selector;
     string target;
 };

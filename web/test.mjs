@@ -8,6 +8,15 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { profiles, point, Relay } from './relay.mjs'
 import { createMonitor, port, createBookmark, bookmarkPort } from './server.mjs'
 
+test('camera details are automatic by default and can be forced on native sources',()=>{
+  const base={id:'c',label:'Camera',ssh:'test-board',binary:'/opt/edgescope',target:{pid:21},camera:'native'}
+  const run=o=>profiles({devices:[{...base,...o}]}).get('c').run.at(-1)
+  assert.doesNotMatch(run({}),/--camera-detail/)
+  assert.match(run({cameraDetail:true}),/--camera --camera-detail/)
+  assert.throws(()=>run({cameraDetail:1}),/cameraDetail/)
+  assert.throws(()=>run({cameraDetail:true,camera:undefined}),/cameraDetail/)
+})
+
 test('GPU utilisation is a per-profile opt-in',()=>{
   const opts={id:'board',label:'Board',local:true,binary:'/bin/edgescope'}
   const run=o=>profiles({devices:[{...opts,...o}]}).get('board').run

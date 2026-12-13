@@ -36,3 +36,20 @@ An initial 15-record candidate leg returned one unavailable snapshot. Production
 Three separate traced records per mode showed 3 → 0 → 3 GPU utilisation opens from S26 to default to explicit opt-in. Native Linux tests passed. Windows Node 45 passed, 4 Linux-only skips. / 每种模式独立跟踪三条，GPU 利用率节点打开次数为 3 → 0 → 3。Linux 原生测试通过，Windows Node 通过 45 项，跳过 4 项 Linux 专用测试。
 
 SHA-256 · `eeea06662c6ac82100f0f29337c71aa0e770118db8db4640eb8bfb8836600c74`
+
+## P1 · Idle diagnostics / 空闲诊断
+
+A = P0, B = P1. [Operator settings / 使用方法](guide.md#native-camera-detail--原生相机详情). `--camera-detail` or `"cameraDetail": true` forces detail. Default demand covers active clients, writing, pressure, and one sample after an observed event counter change. No stale descriptor state survives a missing observation.
+
+A 为 P0，B 为 P1。默认根据客户端、写入、压力以及事件计数变化决定是否采集详情。显式开关可持续读取。未采样时不沿用旧诊断数据。
+
+| Build / 版本 | CPU % | HWM KiB | B/sample | p50 ms | p95 ms | v2 |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 1.207 | 3136 | 5061 | 32.30 | 47.37 | 30/30 |
+| B | 0.999 | 3040 | 4824 | 30.87 | 56.25 | 30/30 |
+
+For three traced samples, readlinkat calls went from 78 to zero while idle and returned to 78 when forced. Idle payload shrank. Snapshot p95 increased in this pair but stayed below 60 ms. The snapshot clock precedes descriptor work. No latency reduction is attributed to this change. Linux fixtures covered demand, counter changes and recorder replacement. No live client or event was generated. Windows Node 46 passed, 4 skipped.
+
+每模式跟踪三条，空闲时 readlinkat 从 78 次降至零，强制详情后恢复为 78 次。空闲数据量下降。本组 p95 上升，仍低于 60 ms。快照计时止于描述符采集之前，不据此认定本项能降低延迟。Linux 夹具覆盖按需触发、计数变化和进程换代。未在现役服务制造客户连接或事件。Windows Node 通过 46 项，跳过 4 项。
+
+SHA-256 · `176cfad6a0a59e45c3bc12f393380265c963c8db7b9322ef7de180c7a36bb5b3`

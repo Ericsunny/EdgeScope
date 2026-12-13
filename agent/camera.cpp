@@ -80,7 +80,22 @@ bool receive(int fd,int owner,Snapshot& s){
     return n>0 && n==s.length && valid(s,owner,mono());
 }
 
-string encode(const Snapshot& s,uint64_t now){
+bool DetailDemand::sample(const Snapshot& s,bool force){
+    const auto& f=s.frame;
+    // Include one observation for a short event entirely between two samples.
+    bool changed=instance==s.instance && recorder==s.recorder &&
+        (opened!=f.opened || sealed!=f.sealed || failed!=f.failed || refused!=f.refused);
+    instance=s.instance;
+    recorder=s.recorder;
+    opened=f.opened;
+    sealed=f.sealed;
+    failed=f.failed;
+    refused=f.refused;
+    return force || changed || f.clients || f.event || f.busy || f.queue_bytes ||
+           s.throttled || ((s.admission | f.admission) & 2);
+}
+
+string encode(const Snapshot& s,uint64_t now,bool detail){
     Object root,f,age;
     const auto& p=s.frame;
     root.add("schema_version",std::to_string(s.version));
@@ -143,11 +158,11 @@ string encode(const Snapshot& s,uint64_t now){
         f.add("result_age",age.str());
     } else f.add("result_age","null");
     root.add("frame",f.str());
-    root.add("diagnostics",diagnostics::collect(s.recorder,s.owner));
+    root.add("diagnostics",detail ? diagnostics::collect(s.recorder,s.owner) : "null");
     return root.str();
 }
 
-string collect(const Options& opt){
+string collect(const Options& opt,DetailDemand& demand){
     const string missing="{\"unavailable\":true}";
     const int id=find_owner(opt,Files{});
     if (!id) return missing;
@@ -164,7 +179,7 @@ string collect(const Options& opt){
         const int error=errno;
         const bool ok=!rc && receive(fd,id,s) && s.version==unsigned(version);
         close(fd);
-        if (ok) return encode(s,mono());
+        if (ok) return encode(s,mono(),demand.sample(s,opt.camera_detail));
         if (!rc || (error!=ECONNREFUSED && error!=ENOENT)) break;
     }
     return missing;
