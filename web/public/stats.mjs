@@ -216,7 +216,7 @@ export function parse(text){
   return lines[0].startsWith('{')?switches(lines):snapshots(lines)
 }
 
-export function compare(a,b,rule=null){
+function differences(a,b){
   check(a.kind===b.kind,'两组需要相同记录类型')
   const delta={}
   for (const [name,A] of Object.entries(a.metrics)) {
@@ -230,16 +230,44 @@ export function compare(a,b,rule=null){
       delta[name][stat]={change,percent:change!==null && x!==0?100*change/Math.abs(x):null}
     }
   }
-  check(Object.keys(delta).length>0,'没有可比较的指标')
-  if(!rule) return {delta}
+  return delta
+}
+
+function assess(a,b,delta,rule){
   const {metric,stat,direction,limit,min}=rule
-  check(Object.hasOwn(delta,metric) && statistics.includes(stat) && ['higher','lower'].includes(direction) &&
+  const known=typeof metric==='string' && (Object.hasOwn(fields,metric)||
+    (a.kind==='events'&&metric.startsWith('app.')&&token(metric.slice(4))))
+  check(known && statistics.includes(stat) && ['higher','lower'].includes(direction) &&
     finite(limit) && limit>=0 && natural(min) && min>0,'比较规则或指标无效')
-  const {percent}=delta[metric][stat]
-  const enough=Math.min(a.metrics[metric].n,b.metrics[metric].n)>=min
+  const samples=[a.metrics[metric]?.n??0,b.metrics[metric]?.n??0]
+  const percent=delta[metric]?.[stat].percent??null
   const regression=percent===null?null:(direction==='higher'?-percent:percent)
-  const verdict=!enough || !finite(regression)?'insufficient':regression>limit?'fail':'pass'
-  return {delta,rule,regression,verdict}
+  const reason=!Object.hasOwn(delta,metric)?'missing':Math.min(...samples)<min?'samples':
+    a.metrics[metric][stat]===0?'zero':!finite(regression)?'invalid':null
+  const verdict=reason?'insufficient':regression>limit?'fail':'pass'
+  return {rule,samples,regression,reason,verdict}
+}
+
+export function compare(a,b,rule=null){
+  const delta=differences(a,b)
+  if(rule)return {delta,...assess(a,b,delta,rule)}
+  check(Object.keys(delta).length>0,'没有可比较的指标')
+  return {delta}
+}
+
+export function compareAll(a,b,rules){
+  check(Array.isArray(rules)&&rules.length>0&&rules.length<=32,'比较规则或指标无效')
+  const delta=differences(a,b),used=new Set()
+  const results=rules.map(rule=>{
+    const r=assess(a,b,delta,rule)
+    const id=rule.metric+':'+rule.stat
+    check(!used.has(id),'同一指标和统计量只能指定一次')
+    used.add(id)
+    return r
+  })
+  const verdict=results.some(r=>r.verdict==='fail')?'fail':
+    results.some(r=>r.verdict==='insufficient')?'insufficient':'pass'
+  return {delta,results,verdict}
 }
 
 // A burst extends its tail while keeping a finite incident size.

@@ -1,5 +1,14 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "同一指标和统计量只能指定一次": "Duplicate metric and statistic",
+  "添加当前规则": "Add current rule",
+  "更新当前规则": "Update current rule",
+  "添加后可切换指标。相同指标和统计量以当前设置为准，其他已添加的规则一起判定。": "Switch metrics to configure another rule. The current settings take precedence for a matching metric and statistic. All other saved rules also apply.",
+  "移除": "Remove",
+  "样本不足": "Too few samples",
+  "缺少指标": "Missing metric",
+  "零基线": "Zero baseline",
+  "数值无效": "Invalid value",
   "标注或交付记录无效": "Invalid labels or deliveries",
   "相位回放记录无效": "Invalid phase replay",
   "偶相位开段数": "Even-phase opens",

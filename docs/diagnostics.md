@@ -66,3 +66,9 @@ Run `node tools/report.mjs --replay examples/labels.json examples/deliveries.ndj
 `edgescope --bsp --count 2` adds I²C clients, driver links, runtime PM, video parents and decimal IRQ totals (label filter, up to 64 per list). Null means unavailable. Run `node tools/report.mjs --topology graph.txt` on one saved `media-ctl -p` listing per controller. Historical captures yielded 6/18 and 10/10 enabled links. A separate RK3568 run found 33 video class entries, IMX415 bound and active, OV8858 bound and suspended. Both ISP counters advanced 31 with no reported loss. No bus scan or camera device access. Shared IRQ counts, bindings and enabled links cannot prove ACK or RAW transmission.
 
 用上述采样命令读 I²C 客户端、绑定、电源状态、视频父节点及按名称筛选的中断总数。各列表限 64 条，不可用返回 null。离线命令每次解析单个媒体控制器的拓扑记录，历史样本启用 6/18 与 10/10 条。单独实测 RK3568 有 33 个视频类节点，两传感器已绑定，IMX415 活跃、OV8858 挂起。两路 ISP 均前进 31 帧，报告丢失为零。未扫描总线或打开采集设备。共享中断、绑定或链路启用无法证明 ACK 或 RAW 传输。
+
+## P21 · Compare multiple regression limits together
+
+`node tools/report.mjs examples/a.csv examples/b.csv --rule main_fps:mean:higher:0:3 --rule age_ms:p95:lower:5:3` exits 1. FPS held while age P95 rose 12.5%. Raising the latter limit to 12.5 passes. Repeat up to 32 distinct metric/stat pairs. Exit 0 for pass, 1 for any failure, 2 for invalid input, 3 for insufficient evidence without failures. Missing, sparse or zero-baseline data never pass. The bilingual browser test at 390 px also exercised adding/removing rules, replay and frame navigation.
+
+上例帧率不变，年龄 P95 上升 12.5%，超过 5% 限制，退出 1。放宽到 12.5% 时通过。最多 32 个指标与统计量组合。退出码 0 通过、1 任一失败、2 输入无效、3 无失败但证据不足。缺项、样本不足及零基线均不通过。390 像素宽的中英文浏览器测试覆盖增删规则、标注回放与异常帧跳转。

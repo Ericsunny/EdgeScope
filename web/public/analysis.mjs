@@ -1,10 +1,34 @@
 import {T,setupLanguage} from './locale.mjs'
-import {fields,parse,compare,statistics,incidents,replay} from './stats.mjs'
+import {fields,parse,compare,compareAll,statistics,incidents,replay} from './stats.mjs'
 const $=id=>document.getElementById(id)
 const put=(id,text)=>$(id).textContent=text
 const fmt=n=>Number.isFinite(n)?String(+n.toFixed(4)):'—'
 const number=id=>$(id).valueAsNumber
 let A,B,report,revision=0
+const pinned=new Map()
+function current(){
+  return {metric:$('metric').value,stat:$('stat').value,direction:$('dir').value,limit:number('limit'),min:number('min')}
+}
+const identify=r=>r.metric+':'+r.stat
+$('pin').onclick=()=>{
+  if(!report||!B)return
+  const r=current()
+  pinned.set(identify(r),r)
+  render()
+}
+function displayRules(){
+  $('gates').replaceChildren()
+  for(const [id,r] of pinned){
+    const row=document.createElement('div'),remove=document.createElement('button')
+    row.className='settings'
+    remove.textContent=T('移除')
+    remove.onclick=()=>{pinned.delete(id);render()}
+    row.append(id+' · '+(r.direction==='higher'?'↑':'↓')+' '+r.limit+'% · n ≥ '+r.min,remove)
+    $('gates').append(row)
+  }
+}
+const verdict=v=>({pass:T('符合规则'),fail:T('超出回退阈值'),insufficient:T('无法判定')})[v]
+const reason=r=>({samples:T('样本不足'),missing:T('缺少指标'),zero:T('零基线'),invalid:T('数值无效')})[r]??''
 function fail(message){
   report=null
   $('save').disabled=true
@@ -15,6 +39,7 @@ async function load(){
   const version=++revision
   $('save').disabled=$('summaryPanel').hidden=$('timePanel').hidden=$('error').hidden=true
   A=B=report=null
+  pinned.clear()
   put('match','')
   const read=async id=>{
     const f=$(id).files[0]
@@ -73,13 +98,21 @@ function render(){
   if(m)put('match',T('匹配 / 漏录 / 额外 / 未验证')+' · '+[m.matched,m.missed,m.extra,m.unverified].map(x=>x.length).join(' / '))
   if(A.kind==='phases')put('match',T('偶 / 奇开段源帧')+' · '+A.tracks.map(x=>x.opens.join(', ')||'—').join(' / '))
   if(B){
-    const stat=$('stat').value
+    displayRules()
     try {
-      Object.assign(report,compare(A,B,{metric,stat,direction:$('dir').value,limit:number('limit'),min:number('min')}))
-      const d=report.delta[metric][stat],v=report.verdict
-      $('decision').dataset.result=v
-      put('decision',({pass:T('符合规则'),fail:T('超出回退阈值'),insufficient:T('无法判定')})[v]+
-        '　·　B − A  '+fmt(d.change)+T('　·　变化率 ')+(d.percent===null?'—':fmt(d.percent)+'%'))
+      const r=current(),rules=new Map(pinned)
+      rules.set(identify(r),r)
+      put('pin',pinned.has(identify(r))?T('更新当前规则'):T('添加当前规则'))
+      Object.assign(report,compareAll(A,B,[...rules.values()]))
+      if(rules.size===1)Object.assign(report,report.results[0])
+      $('pin').disabled=pinned.size>=32&&!pinned.has(identify(r))
+      $('decision').dataset.result=report.verdict
+      const details=report.results.map(({rule,verdict:v,reason:why})=>{
+        const d=report.delta[rule.metric][rule.stat]
+        return identify(rule)+' · '+verdict(v)+' '+reason(why)+' · B − A '+fmt(d.change)+
+          T('　·　变化率 ')+(d.percent===null?'—':fmt(d.percent)+'%')
+      })
+      put('decision',[verdict(report.verdict),...details].join('\n'))
     } catch(e){put('decision','');return fail(e.message)}
   }
   $('save').disabled=false

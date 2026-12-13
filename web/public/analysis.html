@@ -30,6 +30,9 @@
         <label>允许回退 % <input id="limit" type="number" min="0" step="any" value="5"></label>
         <label>每组最少样本 <input id="min" type="number" min="1" value="20"></label>
       </div>
+      <button type="button" id="pin">添加当前规则</button>
+      <div id="gates"></div>
+      <p>添加后可切换指标。相同指标和统计量以当前设置为准，其他已添加的规则一起判定。</p>
       <div id="decision" role="status"></div>
       <p>以上是可修改的示例规则。变化率为 (B − A) / |A|。基线为零或有效样本不足时不作判定。</p>
     </div>
