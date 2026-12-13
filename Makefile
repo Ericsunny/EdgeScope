@@ -9,7 +9,7 @@ CORE = $(filter-out agent/main.cpp,$(wildcard agent/*.cpp))
 .PHONY: all test
 all: $(BUILD)/edgescope $(BUILD)/edgescope-trace $(BUILD)/edgescope-timing
 
-$(BUILD)/edgescope-timing: timing/main.cpp timing/window.hpp timing/elf.hpp agent/system.cpp $(HEADERS) | $(BUILD)
+$(BUILD)/edgescope-timing: timing/main.cpp timing/window.hpp timing/worker.hpp timing/elf.hpp agent/system.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< agent/system.cpp $(LDFLAGS) -o $@
 
 $(BUILD)/timing-target: tests/timing-target.cpp | $(BUILD)
@@ -21,7 +21,7 @@ $(BUILD):
 $(BUILD)/edgescope: agent/main.cpp $(CORE) $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< $(CORE) $(LDFLAGS) -o $@
 
-$(BUILD)/tests: tests/unit.cpp $(CORE) $(HEADERS) | $(BUILD)
+$(BUILD)/tests: tests/unit.cpp timing/worker.hpp $(CORE) $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< $(CORE) $(LDFLAGS) -o $@
 
 $(BUILD)/edgescope-trace: trace/main.cpp agent/system.cpp $(HEADERS) | $(BUILD)

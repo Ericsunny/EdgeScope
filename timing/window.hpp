@@ -10,14 +10,14 @@ struct Window {
     bool scheduler=false, driver=false, rga=false;
     explicit Window(int tid): worker(tid) {}
     struct Totals {
-        unsigned count=0, jobs=0;
+        unsigned count=0, jobs=0, waited=0;
         double run=0, get=0, post=0, cpu=0, infer=0, detect=0, wait=0, busy=0;
         bool loss=false;
     } sum;
     enum Phase {idle, prep, infer, running, ran, getting, post, release} phase=idle;
     double first=0, begin=0, start=0, last=0, run=0, get=0, wall=0;
     double away=-1, sleep=-1, blocked=0, wait=0, job=-1;
-    bool submit=false;
+    bool submit=false,submitted=false,paired=true;
 
     void lost() {
         phase=idle;
@@ -41,6 +41,7 @@ struct Window {
             }
             if (has("next_pid="+id+" ")) {
                 if (away>=0 && t>=away && phase==post) blocked+=t-away;
+                if (sleep>=0) paired=false;
                 away=sleep=-1;
             }
             return;
@@ -51,13 +52,22 @@ struct Window {
             return;
         }
         if (tid!=worker) return;
-        if (has("rknpu_submit_ioctl <")) {submit=phase==running||phase==getting;return;}
+        if (has("rknpu_submit_ioctl <")) {
+            submit=phase==running||phase==getting;
+            submitted|=submit;
+            return;
+        }
         if (has("sys_exit:") || has("sys_ioctl ->") || has("sys_exit_ioctl:")) {
             sleep=-1;submit=false;return;
         }
+        // RK3568 can report more than one DMA flush per job. Only the
+        // submit-side flush starts a job. Other kernel events cannot end a
+        // userspace call, including when the worker itself issued them.
+        if (s.compare(0,3,"es_")!=0 && !has(":es_")) return;
         const bool ok=has("result=0 ") || s.substr(s.size()>8?s.size()-8:0)=="result=0";
         if (has("es_prep:")) {
-            phase=prep;first=t;blocked=wait=0;submit=false;sleep=away=-1;
+            phase=prep;first=t;blocked=wait=0;submit=submitted=false;sleep=away=-1;
+            paired=true;
         } else if (t<last || t-first>2000) phase=idle;
         else if (phase==prep && has("es_infer:")) {phase=infer;begin=t;}
         else if (phase==infer && has("es_run:")) {phase=running;start=t;}
@@ -70,7 +80,8 @@ struct Window {
         else if (phase==release && has("es_end:") && ok && blocked<=wall && wait<=run+get) {
             ++sum.count;
             sum.run+=run;sum.get+=get;sum.post+=wall;sum.cpu+=wall-blocked;
-            sum.infer+=t-begin;sum.detect+=t-first;sum.wait+=wait;
+            sum.infer+=t-begin;sum.detect+=t-first;
+            if (driver && submitted && paired) {sum.wait+=wait;++sum.waited;}
             phase=idle;
         } else phase=idle;
         last=t;
@@ -101,7 +112,8 @@ struct Window {
         mean("detect_ms",sum.detect);mean("infer_ms",sum.infer);
         mean("run_ms",sum.run);mean("get_ms",sum.get);mean("post_ms",sum.post);
         mean("other_ms",std::max(0.,sum.infer-sum.run-sum.get-sum.post));
-        mean("post_cpu_ms",sum.cpu,scheduler);mean("wait_ms",sum.wait,driver);
+        mean("post_cpu_ms",sum.cpu,scheduler);
+        o.add("wait_ms",sum.waited && !sum.loss?number(sum.wait/sum.waited):"null");
         o.add("rga",rga&&!sum.loss&&elapsed>0&&sum.busy<=elapsed?number(100*sum.busy/elapsed):"null");
         o.add("jobs",rga&&!sum.loss?std::to_string(sum.jobs):"null");
         sum={};

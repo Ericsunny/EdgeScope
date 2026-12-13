@@ -1,4 +1,5 @@
 #include "window.hpp"
+#include "worker.hpp"
 #include "elf.hpp"
 #include "system.hpp"
 #include <chrono>
@@ -120,7 +121,7 @@ uint64_t identity(const string& proc) {
     if (!task_stat(Files{}.read(proc+"/stat"),task) || task.state=="Z") return 0;
     return task.start;
 }
-int collect(int pid,int duration,bool piped) {
+int collect(int pid,int duration,bool piped,const string& unit) {
     const auto proc="/proc/"+std::to_string(pid);
     const auto start=identity(proc);
     if (!start) throw std::runtime_error("target unavailable");
@@ -131,7 +132,8 @@ int collect(int pid,int duration,bool piped) {
     if (api!=proc+"/exe") offsets(api,symbols);
     for (const auto& pair:symbols) if (!pair.second)
         throw std::runtime_error("symbol unavailable: "+pair.first);
-    if (identity(proc)!=start) throw std::runtime_error("target changed");
+    if (identity(proc)!=start || (!unit.empty() && camera_worker(Files{},unit)!=pid))
+        throw std::runtime_error("target changed");
 
     Window window(pid);
     Session s;
@@ -176,11 +178,17 @@ int collect(int pid,int duration,bool piped) {
 } // namespace
 
 int main(int argc,char** argv) try {
-    if ((argc!=5 && argc!=6) || std::string(argv[1])!="--pid" ||
+    if ((argc!=5 && argc!=6) || (std::string(argv[1])!="--pid" &&
+        std::string(argv[1])!="--camera-unit") ||
         std::string(argv[3])!="--seconds" || (argc==6 && std::string(argv[5])!="--pipe"))
-        throw std::invalid_argument("edgescope-timing --pid PID --seconds 1..60 [--pipe]");
+        throw std::invalid_argument("edgescope-timing (--pid PID | --camera-unit UNIT) --seconds 1..60 [--pipe]");
     for (int signo:{SIGTERM,SIGINT,SIGHUP,SIGPIPE}) std::signal(signo,halt);
-    return collect(edge::parse_int(argv[2],1,2147483647),edge::parse_int(argv[4],1,60),argc==6);
+    const int duration=edge::parse_int(argv[4],1,60);
+    if (std::string(argv[1])=="--pid")
+        return collect(edge::parse_int(argv[2],1,2147483647),duration,argc==6,{});
+    const int worker=edge::camera_worker(edge::Files{},argv[2]);
+    if (!worker) throw std::runtime_error("no unique camera worker");
+    return collect(worker,duration,argc==6,argv[2]);
 } catch (const std::exception& e) {
     std::cerr<<e.what()<<'\n';
     return 1;

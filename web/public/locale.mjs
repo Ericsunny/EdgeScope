@@ -1,5 +1,6 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "需等预录就绪、无事件写入且无预览连接": "Requires ready pre-roll, no active event and no preview clients",
   "按需追踪": "On-demand tracing",
   "EdgeScope · 已配置主动计时": "EdgeScope · Active timing configured",
   "写盘与预览": "Writer and preview",

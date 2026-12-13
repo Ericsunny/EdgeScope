@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { request } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { profiles, point, Relay } from './relay.mjs'
-import { createMonitor, port } from './server.mjs'
+import { createMonitor, port, createBookmark, bookmarkPort } from './server.mjs'
 
 const device={id:'test', label:'Example', ssh:'example', binary:'/opt/edgescope'}
 const make=d=>profiles({devices:[d]})
@@ -163,6 +164,70 @@ test('HTTP is read only, keeps profile paths private and rejects unknown hosts a
     assert.equal((await get('/stream/test',{},'POST'))[0],405)
     assert.equal((await get('/../config.example.json'))[0],404)
   } finally {server.shutdown()}
+})
+
+test('the documented native example names one camera unit and exposes both labels',()=>{
+  const config=JSON.parse(readFileSync(new URL('./camera.example.json',import.meta.url),'utf8'))
+  const d=profiles(config).get('camera')
+  assert.equal(d.native,true)
+  assert.equal(d.camera,undefined)
+  assert.ok(d.label && d.labelEn)
+  assert.equal(config.redirectS22,true)
+  assert.match(d.run.at(-1),/--unit example\.service --camera$/)
+  assert.match(d.timing.at(-1),/--camera-unit example\.service --seconds 60 --pipe$/)
+})
+
+test('the optional bookmark listener redirects only a local landing page',async()=>{
+  const server=createBookmark()
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const tryPath=(path,method='GET',host='127.0.0.1:'+bookmarkPort)=>new Promise((resolve,reject)=>{
+    request({hostname:'127.0.0.1',port:server.address().port,path,method,headers:{Host:host}},res=>{
+      res.resume()
+      resolve([res.statusCode,res.headers.location])
+    }).on('error',reject).end()
+  })
+  try {
+    assert.deepEqual(await tryPath('/?lang=en'),[302,'http://127.0.0.1:'+port+'/?lang=en'])
+    assert.deepEqual(await tryPath('/'),[302,'http://127.0.0.1:'+port+'/'])
+    assert.equal((await tryPath('/probe/start','POST'))[0],405)
+    assert.equal((await tryPath('//example.test/'))[0],404)
+    assert.equal((await tryPath('/','GET','localhost'))[0],403)
+  } finally {server.close()}
+})
+
+test('camera timing finds a fresh worker and stops when a viewer connects',()=>{
+  const timing={binary:'/opt/edgescope-timing',worker:'camera'}
+  const config={...device,camera:'native',timing,target:{unit:'cam.service'}}
+  assert.throws(()=>make({...config,camera:undefined}))
+  assert.throws(()=>make({...config,timing:{...timing,pid:9}}))
+  assert.throws(()=>make({...config,target:{pid:9}}))
+  const d=make(config).get('test')
+  assert.match(d.timing.at(-1),/--camera-unit cam.service --seconds 60 --pipe$/)
+  const children=[]
+  const r=new Relay(d,()=>{const c=child();children.push(c);return c})
+  function report(i,clients,event=0){
+    const now=i*1e9
+    const camera={schema_version:2,instance:'8',owner:5,recorder:6,now_ns:now,
+      diagnostics:{clients},frame:{serial:i,phase:2,sent_ns:now,complete_ns:now,epoch:1,generation:3,
+        event,busy:0,clients:0,completed:30*i,accepted:15*i,received:15*i,stale:0,reject:[0,0],
+        health:1,preroll_ready:1,valid_ns:now,result_age:{source_ns:now-1e6,ready_ns:now,accept_ns:now,
+        src_to_ready_ns:1e6,ready_to_accept_ns:0,src_to_accept_ns:1e6}}}
+    children[0].stdout.write(JSON.stringify({...sample(i),camera})+'\n')
+  }
+  try{
+    r.join(client())
+    report(1,null)
+    assert.equal(r.startTiming(),false)
+    report(2,[],1)
+    assert.equal(r.startTiming(),false)
+    report(3,[])
+    assert.ok(r.startTiming())
+    report(4,[{fd:4,mode:'SETUP'}])
+    assert.equal(r.timingState().active,false)
+    assert.ok(children[1].stdin.writableEnded)
+    assert.equal(r.startTiming(),false)
+  } finally {r.stop()}
 })
 
 test('an offline base stops timing and recovers without restarting the probe',async()=>{

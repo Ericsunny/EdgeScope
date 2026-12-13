@@ -22,7 +22,28 @@ A profile shares one collector among up to eight streams. Pausing freezes the cu
 
 Use `"camera":"native"` with the supervisor PID or unit for v2 on a compatible LP64 host. The agent must share the supervisor UID and be allowed to read the local socket and process metadata. It verifies the sender, instance, message sizes and monotonic times. A stale or incompatible camera should leave the host stream available. Optional v1 preview and writer details require permission to read their metadata. Keep the old profile under a different ID for comparison.
 
-Accelerator timing is a separate, privileged option. Only for an approved test worker, add `"timing":{"binary":"/opt/example/bin/edgescope-timing","pid":1234}`. Verify the PID before starting a session. Profiles using this option are labelled on-demand tracing. Click Sample for 60 s to start, Stop now to cancel. Pausing the view does not stop a shared timing session. Active windows add probe columns to CSV. Check [limitations and cleanup](migration.md#p11). The normal data path uses no probes.
+For the tested camera topology, copy [camera.example.json](../web/camera.example.json) to `local/devices.json`, change the SSH alias, both binary paths and the unit name, then restart the gateway. This example enables both optional features below. Omit either one if it is unnecessary. [中文接入说明](../web/README.md#可选相机数据源)
+
+### Accelerator timing
+
+The `timing` object enables a manual control. A session adds a short-lived timing process and SSH connection. Tracing requires tracefs access and compatible symbols. The gateway never elevates privileges. [Probe scope and cleanup](migration.md#p11)
+
+| Selector inside timing | Behavior |
+| --- | --- |
+| `"worker":"camera"` | Requires native camera input and a systemd unit. Each start locates a unique supervisor, recorder and inference worker in that unit. The recorder and worker executable must match. |
+| `"pid":1234` | Targets an explicitly selected task. Recheck the PID after every restart. This mode bypasses the camera readiness checks. |
+
+Select exactly one. The web gateway checks the automatic mode against a recent, healthy snapshot with valid result age, pre-roll ready, no active recording and no RTSP clients. Both the summary and the client list must confirm zero connections. A SETUP connection alone blocks timing. When these conditions disappear, the camera generation changes or selected error counters increase, the gateway closes the session on the next sample. Disconnects never restart timing automatically.
+
+Select **Sample for 60 s** to start or **Stop now** to end the shared session. Pausing one view keeps timing active. Closing the last tab stops timing immediately. With a camera profile, CSV exports have 25 columns, or 36 when the window includes timing data. Avoid concurrent probes. Use `rkcammon --basic` for a passive terminal check.
+
+For a supervised CLI check on an authorized test system, use `build/edgescope-timing --camera-unit example.service --seconds 5` or `build/edgescope-timing --pid 1234 --seconds 5`. The CLI does not run the web gateway's idle checks. Verify workload state before starting.
+
+### S22 bookmarks and rollback
+
+The optional top-level `"redirectS22":true` listens on `127.0.0.1:18368`. Stop the old local web gateway first. Only GET and HEAD requests for the home page, optionally with `?lang=en` or `?lang=zh-CN`, redirect to port 18369. The redirect never forwards streams, commands or external destinations. If 18368 is occupied, the new gateway logs a warning and continues on 18369.
+
+For rollback, stop EdgeScope on the workstation, restart the previous local web gateway and check live updates. Keep the old binary and configuration available. This procedure leaves the camera recorder running. [Board results](migration.md#board-handoff)
 
 ### Legacy input
 

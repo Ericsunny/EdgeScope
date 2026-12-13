@@ -1,8 +1,8 @@
 # Replacement gates · 替换验收
 
-Test an independent candidate at each step. Commit and push only after the specified check passes. Production cutover is a separate decision. Keep live services, tracing policy and boot configuration unchanged. Treat hardware evidence, isolated fixtures and historical replay separately.
+**Current deployment** · EdgeScope serves the dashboard on the tested RK3568. The [board handoff](#board-handoff) records the final decision. P09–P13 below describe earlier checks and the limits known at each stage.
 
-每步先在隔离环境验收，通过后独立提交推送。正式替换另作决定。现役录像、追踪策略和启动配置保持不变。实板、隔离样本和历史回放分别标注。
+**当前部署** · 受测 RK3568 已使用 EdgeScope 网页看板。最终切换依据见[实板验收](#board-handoff)。以下 P09–P13 为历史阶段记录，保留各阶段当时的验收边界。
 
 | Stage | Acceptance | 验收标准 |
 | --- | --- | --- |
@@ -81,3 +81,49 @@ Rates use application counter differences and monotonic time. Age is source to a
 帧率和检测接受频率取业务计数与单调时间差。结果年龄取源帧至接受，每种模式 34 次抽样合并按最近秩计算 P95，其他列取两轮均值。板端每秒 100 个 CPU 计时单位，RSS 直接求和可能重复计算共享页。PC 网关与 SSH 客户端工作集约 56.8 和 56.5 MiB。零计数增量不能证明无开销。浏览器按 Chromium TaskDuration 差值占时间差的比例统计。整板 CPU 在 16.27% 到 21.58% 间波动，不能据此认定加速或时延等价。样本中未见序号缺口、超龄拒绝、编码或归还失败。
 
 **正式下线条件。** 在测试板验证持久路径和重启恢复，并与旧工具对照真实加速器计时及清理、多客户端积压和写入压力。原有 SSH 命令在终端交互、日志诊断和操作流程覆盖前继续保留。原生适配器面向特定相机 ABI，临时目录与虚拟机回退演练无法证明正式部署可用。
+
+## Board handoff
+
+**2026-12-13 · RK3568 · Linux 4.19.232 · AArch64**
+
+EdgeScope replaced the S22 web dashboard on the tested camera. The native collector reads the existing v2 interface. The workstation retains the old local URL as a temporary redirect. The original `rkcammon` command is available for SSH troubleshooting. S22 remains available for rollback.
+
+受测相机已切到 EdgeScope 原生网页，采集器直读既有 v2 接口。工作站保留旧网址的临时跳转，SSH 排障继续使用 `rkcammon`。S22 作为回退选项保留。
+
+### Accelerator timing · 加速器计时
+
+The first native run counted RGA jobs but returned zero complete RKNN calls. The worker emitted two DMA flush events. The first came from `rga2_set_mmu_info` and reset the parser before the second, from `rga2_try_set_reg`, started the RGA job. [The parser](../timing/window.hpp) now advances the call sequence only for its own probe events. [Regression tests](../tests/timing.cpp) replay the two flushes on the worker thread.
+
+首次原生计时能统计 RGA 作业，完整 RKNN 调用数却为零。同一工作线程先由 `rga2_set_mmu_info` 触发 DMA 刷新，旧解析器误清除了调用状态，之后才出现来自 `rga2_try_set_reg` 的提交侧刷新。修复后只有计时器自身的探针事件会推进调用序列，回归用例覆盖了同线程的两次刷新。
+
+| Source · 来源 | Valid windows · 有效窗口 | Calls · 调用 | Run ms | Get ms | Post ms | Wait ms | RGA jobs · 作业 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| S22 | 5/5 | 66 | 44.99 | 5.58 | 0.75 | 37.28 | 67 |
+| EdgeScope before · 修复前 | 0/5 | 0 | — | — | — | — | 75 |
+| EdgeScope after · 修复后 | 5/5 | 74 | 45.59 | 5.81 | 0.83 | 37.24 | 75 |
+
+[Window data · 逐窗口数据](rk3568-timing.csv)
+
+- **Method.** The production worker was idle between events, with no preview users. Each tool ran separately. The table uses the five measurement windows for each run, excluding two S22 startup samples. Duration columns weight each window mean by its completed calls. RGA jobs are counted device-wide. Wait covers sleep to wake inside submitted NPU operations and overlaps run/get. Missing wait observations stay empty. Different window boundaries preclude a throughput or performance ranking. All sessions restored the original trace state.
+- **口径。** 正式推理进程持续检测，期间无事件写入、无预览连接。两款工具分别挂载。每轮取 5 个测量窗口，剔除 S22 的 2 个启动样本。时长列按各窗口完整调用数加权。RGA 作业为全设备统计。等待时间为 NPU 提交期间的睡眠至唤醒，已包含在 run/get 中。缺失的等待读数留空。窗口边界不同，不能据调用总数比较吞吐或判断性能优劣。每轮均恢复原追踪状态。
+
+### Isolation and recovery · 隔离负载与恢复
+
+| Check · 验收项 | Observed result | 实测结果 |
+| --- | --- | --- |
+| RTSP | Two PLAY clients and one SETUP. Slow Send-Q reached 263,174 B, matching an independent socket ioctl. The normal reader received 4,854,525 B. | 两个 PLAY、一个 SETUP。慢端 Send-Q 达 263,174 字节，与独立套接字 ioctl 一致。正常端收到 4,854,525 字节。 |
+| Writer · 写入 | A controlled write delay backed up 47 packets (770,048 B). Peak wait reached 2,453.45 ms. Two segments totaling 1 MiB drained with matching digests. Rates reset between generations. | 受控延迟造成 47 包、770,048 字节排队，最长等待 2,453.45 ms。两段共 1 MiB，排空后哈希一致，跨代重置速率。 |
+| Recovery · 恢复 | Collector EOF and a gateway listener restart produced fresh sessions with new rate baselines. Both the original dashboard and the previous gateway profile worked in rollback tests. | 采集器管道关闭与网关监听重启后，浏览器均恢复并重建速率基线。原看板与上一版网关配置都通过回退演练。 |
+| Browser · 网页 | Two languages shared one native collector. Start and stop returned HTTP 204. A 12-row, 36-column CSV was reimported. The final tab released the collector. | 双语页面共用一个原生采集器，启停均返回 HTTP 204，12 行 36 列 CSV 回读通过。最后一页关闭后释放采集器。 |
+
+The RTSP and writer checks used the camera modules in separate processes on the same board, with loopback traffic and synthetic data in tmpfs. The initial disconnect test also stopped frame production and left a sender waiting. Continuing to produce frames after disconnect brought the client count to zero. The journal rejected an invalid test name. Repeating with the expected event prefix succeeded without relaxing validation. The kernel observer was readable with no forced reclaim.
+
+RTSP 和写盘在同板独立进程中运行相机模块，使用回环网络和 tmpfs 合成数据。初轮断开时同时停止供帧，发送线程仍在等待。按持续供帧的条件重测，连接数归零。写入日志最初拒绝了不合规的测试段名，改为规定的事件前缀后通过，原校验保持不变。内核观测数据可读，未强制触发回收。
+
+### Continuity and limits · 业务连续性与边界
+
+Over 730.1166 seconds of device monotonic time, processing advanced by 21,904 frames (30.001 fps) and detection advanced by 10,951 accepted results (14.999 Hz). There were no new sequence gaps, stale rejects, encoder failures or buffer return failures. The service instance and 3A process were unchanged, and pre-roll stayed ready at the checks. The device kept running throughout. Cold boot, power loss, flash durability and long-term stability remain untested.
+
+按设备单调时钟统计 730.1166 秒，主路完成 21,904 帧（30.001 fps），检测接受 10,951 条（14.999 Hz）。未新增序号缺口、超龄拒绝、编码失败或缓冲区归还失败。服务实例与 3A 进程保持不变，检查时预录均已就绪。全程不停机。未测整板冷启动、断电、闪存耐久性和长期稳定性。
+
+[English configuration and rollback](guide.md#optional-camera-adapter) · [中文配置与回退](../web/README.md#可选相机数据源)

@@ -9,6 +9,20 @@ export const port = 18369
 const host = address+':'+port
 const origin = 'http://'+host
 
+// Optional bookmark handoff only. Never forward control requests or SSE.
+export const bookmarkPort=18368
+export function createBookmark(){
+  return createServer((req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Referrer-Policy','no-referrer')
+    if(req.headers.host!==address+':'+bookmarkPort) res.writeHead(403)
+    else if(req.method!=='GET' && req.method!=='HEAD') res.writeHead(405)
+    else if(!/^\/(?:\?lang=(?:en|zh-CN))?$/.test(req.url)) res.writeHead(404)
+    else res.writeHead(302,{Location:origin+req.url})
+    res.end()
+  })
+}
+
 export function createMonitor(devices, factory=profile=>new Relay(profile)) {
   const inventory = JSON.stringify([...devices.values()].map(({id,label,labelEn})=>({id,label,labelEn})))
   const relays = new Map([...devices].map(([id,d])=>[id,factory(d)]))
@@ -75,7 +89,15 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   const config = args.length ? JSON.parse(readFileSync(args[1],'utf8').replace(/^\uFEFF/,''))
     : {devices:[{id:'linux',label:'Local Linux',local:true}]}
   const server=createMonitor(profiles(config))
-  server.listen(port,address,()=>console.log('EdgeScope  '+origin))
+  server.listen(port,address,()=>{
+    console.log('EdgeScope  '+origin)
+    if(config.redirectS22===true){
+      const bookmark=createBookmark()
+      bookmark.on('error',err=>console.error('Bookmark redirect unavailable',err.code))
+      bookmark.listen(bookmarkPort,address)
+      server.once('close',()=>bookmark.close())
+    }
+  })
   process.once('SIGINT',server.shutdown)
   process.once('SIGTERM',server.shutdown)
 }

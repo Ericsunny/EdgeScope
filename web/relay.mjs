@@ -57,16 +57,20 @@ export function profiles(config) {
     }
     if (d.labelEn!==undefined && (typeof d.labelEn!=='string' || !d.labelEn.trim() || d.labelEn.length>64))
       throw Error('Invalid English label')
-    let timing
+    let timing, cameraWorker=false
     if(d.timing!==undefined){
-      const {binary:path,pid}=d.timing??{}
+      const {binary:path,pid,worker}=d.timing??{}
+      cameraWorker=worker==='camera'
+      if(worker!==undefined && (!cameraWorker || !native || !d.target?.unit || pid!==undefined))
+        throw Error('Camera timing requires the native camera unit without a fixed PID')
       if(typeof path!=='string' || !safePath.test(path) || path.includes('..') ||
-          !Number.isInteger(pid) || pid<1 || pid>2147483647)
+          (!cameraWorker && (!Number.isInteger(pid) || pid<1 || pid>2147483647)))
         throw Error('Invalid timing binary or worker PID')
-      const cmd=[path,'--pid',String(pid),'--seconds','60','--pipe']
+      const target=cameraWorker?['--camera-unit',d.target.unit]:['--pid',String(pid)]
+      const cmd=[path,...target,'--seconds','60','--pipe']
       timing=local?cmd:[...run.slice(0,-1),['exec','nice','-n','10',...cmd].join(' ')]
     }
-    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing})
+    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing,cameraWorker})
   }
   return devices
 }
@@ -173,6 +177,11 @@ class Feed {
   }
 }
 
+export function timingSafe(c){
+  return c?.state==='live' && c.health===1 && c.preroll===true && c.recording===false &&
+    c.clients===0 && c.diagnostic?.clients?.length===0 && Number.isFinite(c.age)
+}
+
 export class Relay {
   constructor(profile, open=launch, times={}) {
     this.profile = profile
@@ -202,10 +211,16 @@ export class Relay {
   }
   get child(){return this.input.child}
   timingState(){
-    return {active:!!this.probe,reading:this.reading??null,failed:!!this.timingFailed}
+    return {active:!!this.probe,reading:this.reading??null,failed:!!this.timingFailed,
+      restricted:!!this.profile.cameraWorker}
   }
   startTiming(){
     if(!this.profile.timing || this.probe || !this.clients.size || this.state!=='live') return false
+    if(this.profile.cameraWorker){
+      const point=this.history.at(-1)
+      if(!timingSafe(point?.camera) || Date.now()-point.at>2000) return false
+      this.probeKey=point.camera.key
+    }
     this.reading=null
     this.timingFailed=false
     const probe=this.probe=new Feed(this.profile.timing,this.open,this.times,line=>{
@@ -282,6 +297,12 @@ export class Relay {
         delete packet.camera
       }
       const c=p.camera=this.camera.current(p.at,p.mono)
+      if(this.profile.cameraWorker){
+        c.timingSafe=timingSafe(c)
+        if(this.probe && (!c.timingSafe || c.key!==this.probeKey ||
+          ['gaps','stale','errors','encoder','returns','failed'].some(k=>c[k]>last?.camera?.[k])))
+          this.stopTiming(true)
+      }
       p.fps=c.fps??null
       p.hz=c.hz??null
       p.age=c.age??null

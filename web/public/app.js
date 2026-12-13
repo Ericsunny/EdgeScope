@@ -269,9 +269,10 @@ function renderTiming(){
   if(!timing) return
   const {active,reading:r,failed}=timing
   const ms=n=>format(n,2,' ms')
-  $('timeToggle').disabled=state!=='live' && !active
+  const blocked=timing.restricted && !active && !rows.at(-1)?.camera?.timingSafe
+  $('timeToggle').disabled=!active && (state!=='live' || blocked)
   put('timeToggle',active?T('立即停止'):T('采样 60 秒'))
-  const note=state!=='live'?T('连接中断'):failed?T('计时提前结束，请检查权限、进程与符号'):
+  const note=state!=='live'?T('连接中断'):blocked?T('需等预录就绪、无事件写入且无预览连接'):failed?T('计时提前结束，请检查权限、进程与符号'):
     active?(r?T('剩余 ')+r.left+' s':T('等待探针数据')):T('按需启用，可能影响时延')
   put('timeStatus',note+(r?' · '+(active?'':T('上次采样 '))+clock(r.at):'')+
     (r?.loss?' · '+T('追踪丢失，当前窗口无效'):''))

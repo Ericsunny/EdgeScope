@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "../timing/worker.hpp"
 #include "diagnostics.hpp"
 #include <sys/mman.h>
 #include <netinet/in.h>
@@ -217,6 +218,31 @@ static void diagnostics_test() {
 
 int main() {
     diagnostics_test();
+    {
+        Fixture fx;
+        const string group="/sys/fs/cgroup/system.slice/fixture.service/cgroup.procs";
+        fx.put(group,"10 21 23");
+        fx.put("/proc/10/stat","10 (camera_service) S 1");
+        fx.put("/proc/10/comm","camera_service\n");
+        fx.put("/proc/21/stat","21 (worker-parent) S 10");
+        fx.put("/proc/23/stat","23 (exe) S 21");
+        const char argv[]="evrec\0--selfpath-worker\0";
+        fx.put("/proc/23/cmdline",string(argv,sizeof argv));
+        fx.put("/proc/21/exe","image");
+        fx.put("/proc/23/exe","other");
+        Files fsroot{fx.root};
+        assert(!camera_worker(fsroot,"fixture.service"));
+        fs::remove(fx.root+"/proc/23/exe");
+        fs::create_hard_link(fx.root+"/proc/21/exe",fx.root+"/proc/23/exe");
+        assert(camera_worker(fsroot,"fixture.service")==23);
+        fx.put("/proc/23/stat","23 (exe) S 1");
+        assert(!camera_worker(fsroot,"fixture.service"));
+        fx.put("/proc/23/stat","23 (exe) S 21");
+        fx.put(group,"10 21 23 24");
+        fx.put("/proc/24/stat","24 (exe) S 21");
+        fx.put("/proc/24/cmdline",string(argv,sizeof argv));
+        assert(!camera_worker(fsroot,"fixture.service"));
+    }
     camera_checks();
     linux_metrics();
     hardware_metrics();

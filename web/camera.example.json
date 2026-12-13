@@ -1,0 +1,18 @@
+{
+  "redirectS22": true,
+  "devices": [
+    {
+      "id": "camera",
+      "label": "入口相机",
+      "labelEn": "Entrance camera",
+      "ssh": "my-board",
+      "binary": "/opt/example/bin/edgescope",
+      "target": { "unit": "example.service" },
+      "camera": "native",
+      "timing": {
+        "binary": "/opt/example/bin/edgescope-timing",
+        "worker": "camera"
+      }
+    }
+  ]
+}

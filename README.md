@@ -52,24 +52,14 @@ Tested on x86_64 Linux and an RK3568 target. Multi-core NPU data has parser cove
 
 Use `make install PREFIX="$HOME/.local/edgescope"` to stage the three native tools in a new private directory. The gateway runs from the source tree. See the [installation and removal instructions](docs/guide.md#install-into-a-private-directory) and [measured collector overhead](docs/validation.md).
 
-## Migration checks
+## Native camera monitoring
 
-See [P09–P13 acceptance and results](docs/migration.md). Both language editions use identical wire fields and measurement rules.
+EdgeScope replaced the S22 web dashboard on the tested RK3568 camera. Two browser tabs shared one native SSH collector. The existing `rkcammon` terminal tool remains available for SSH diagnostics. The [board acceptance report](docs/migration.md#board-handoff) covers timing, backlog, writer pressure, recovery and the limits of the test.
 
-The offline analyzer also accepts legacy S22 CSV. It maps completed_fps to processing and preserves main_fps as the ISP rate. It never invents missing timestamps or session identifiers.
+1. Check the camera's local v2 status interface with `build/edgescope --unit example.service --camera --count 3`. Use the actual supervisor unit or select its PID. The reader must share the publisher's UID. It checks the peer and message layout. System monitoring continues if camera data is unavailable.
+2. Adapt the [camera profile](web/camera.example.json) using the [setup guide](docs/guide.md#optional-camera-adapter). Ordinary monitoring needs only the collector. Remove `timing` for passive monitoring and omit `redirectS22` to leave port 18368 unused.
+3. If timing is enabled, `"worker":"camera"` finds the current inference worker at each request. The gateway checks camera health, pre-roll, event activity and preview connections. Start timing only when authorized. Avoid simultaneous tracing from the terminal. The [operator guide](docs/guide.md#accelerator-timing) also covers fixed PIDs.
 
-### Native camera input
+The optional v1 diagnostics show per-client TCP Send-Q and ring backlog separately, plus writer queue age, throughput, capacity and kernel reclaim when available. The reader does not open media payloads. The analyzer imports legacy S22 CSV, keeping `completed_fps` for processing and `main_fps` for the ISP. Missing timestamps and session IDs stay empty.
 
-With a compatible Linux camera supervisor, set `"camera":"native"` and `"target":{"unit":"example.service"}` in a device profile. Or run `build/edgescope --unit example.service --camera --count 3` on the device. Use the actual service name. A supervisor PID can replace the unit. The selected account must match the local publisher. The collector checks the peer and v2 layout, and keeps sampling the host when camera data is unavailable. This path needs only one SSH stream. Legacy profiles remain supported.
-
-### Optional accelerator timing
-
-Only on an approved test target, run `build/edgescope-timing --pid 1234 --seconds 10` with the actual worker PID. For browser controls add `"timing":{"binary":"/opt/example/bin/edgescope-timing","pid":1234}` to that profile. Omit the field to disable controls. Refresh the configured PID after a worker restart. Requires tracefs access and compatible symbols. The gateway never elevates privileges. See [limits and validation](docs/migration.md#p11).
-
-### Per-client and writer detail
-
-Native camera input can read optional v1 preview and writer summaries. Match each client FD to a TCP socket to inspect Send-Q separately from the ring backlog. Queue age, rates, limits and kernel reclaim statistics are shown when supported. Missing or changing sources remain unavailable. No media content is read. See [P12](docs/migration.md#p12).
-
-### Replacement decision
-
-The native input is suitable for routine web monitoring of the tested camera. Keep existing SSH and specialist tools available. The native collector plus sshd used about 1.11% of one core compared with 0.40% for S22 in short, read-only runs. [Measurements, rollback and remaining checks](docs/migration.md#p13).
+In the earlier [P13 cost comparison](docs/migration.md#p13), the collector and sshd together used about 1.11% of one core with native input and 0.40% with S22. Those short windows predate the active timing fix. See [per-window timing results](docs/rk3568-timing.csv) for the later board test.
