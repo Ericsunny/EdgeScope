@@ -57,7 +57,16 @@ export function profiles(config) {
     }
     if (d.labelEn!==undefined && (typeof d.labelEn!=='string' || !d.labelEn.trim() || d.labelEn.length>64))
       throw Error('Invalid English label')
-    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native})
+    let timing
+    if(d.timing!==undefined){
+      const {binary:path,pid}=d.timing??{}
+      if(typeof path!=='string' || !safePath.test(path) || path.includes('..') ||
+          !Number.isInteger(pid) || pid<1 || pid>2147483647)
+        throw Error('Invalid timing binary or worker PID')
+      const cmd=[path,'--pid',String(pid),'--seconds','60','--pipe']
+      timing=local?cmd:[...run.slice(0,-1),['exec','nice','-n','10',...cmd].join(' ')]
+    }
+    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing})
   }
   return devices
 }
@@ -173,6 +182,7 @@ export class Relay {
     this.history = []
     this.state = 'connecting'
     this.input=new Feed(profile.run,open,this.times,(line,session)=>this.sample(line,session),()=>{
+      this.stopTiming()
       this.state='offline'
       this.latest=null
       this.camera?.reset()
@@ -186,15 +196,47 @@ export class Relay {
     }
   }
   get child(){return this.input.child}
+  timingState(){
+    return {active:!!this.probe,reading:this.reading??null,failed:!!this.timingFailed}
+  }
+  startTiming(){
+    if(!this.profile.timing || this.probe || !this.clients.size || this.state!=='live') return false
+    this.reading=null
+    this.timingFailed=false
+    const probe=this.probe=new Feed(this.profile.timing,this.open,this.times,line=>{
+      const row=JSON.parse(line)
+      if(row.schema!=='edgescope-timing/1' || !Number.isInteger(row.left) || row.left<0 ||
+          row.left>60 || !Number.isSafeInteger(row.calls) || row.calls<0) throw Error('Invalid timing')
+      const values={}
+      for(const key of ['run_ms','get_ms','post_ms','post_cpu_ms','wait_ms','detect_ms','infer_ms','other_ms','rga','jobs'])
+        values[key]=Number.isFinite(row[key]) && row[key]>=0?row[key]:null
+      this.reading={at:Date.now(),...values,calls:row.calls,left:row.left,loss:row.loss===true}
+      this.send('timing',this.timingState())
+    },()=>this.stopTiming(!this.reading || this.reading.left>0))
+    this.deadline=setTimeout(()=>this.stopTiming(true),this.times.timing??65000)
+    try { probe.start() } catch { this.stopTiming(true); return false }
+    this.send('timing',this.timingState())
+    return true
+  }
+  stopTiming(failed=false){
+    if(!this.probe) return
+    clearTimeout(this.deadline)
+    this.probe.stop()
+    this.probe=null
+    this.timingFailed=failed
+    this.send('timing',this.timingState())
+  }
   join(res) {
     clearTimeout(this.idle)
     this.clients.add(res)
     this.prune(Date.now())
     const snap = {history:this.history, state:this.state, latest:this.latest}
+    if(this.profile.timing) snap.timing=this.timingState()
     res.write('retry: 2000\n\n'+encode('snapshot',snap))
     res.once('close',()=>{
       this.clients.delete(res)
       if (!this.clients.size) {
+        this.stopTiming()
         this.idle = setTimeout(()=>this.stop(),this.times.idle)
       }
     })
@@ -214,6 +256,8 @@ export class Relay {
   }
   stop() {
     clearTimeout(this.idle)
+    this.stopTiming()
+    this.reading=null
     this.input.stop()
     this.monitor?.stop()
     this.camera?.reset()
@@ -237,6 +281,8 @@ export class Relay {
       p.age=c.age??null
       p.queue=Number.isFinite(c.queue)?c.queue/1024:null
     }
+    if(this.probe && this.reading && !this.reading.loss && p.at-this.reading.at<1500)
+      p.timing=this.reading
     if (last?.at>p.at) this.history=[]
     this.history.push(p)
     this.prune(p.at)

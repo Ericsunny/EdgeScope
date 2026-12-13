@@ -7,7 +7,13 @@ HEADERS = $(wildcard agent/*.hpp)
 CORE = $(filter-out agent/main.cpp,$(wildcard agent/*.cpp))
 
 .PHONY: all test
-all: $(BUILD)/edgescope $(BUILD)/edgescope-trace
+all: $(BUILD)/edgescope $(BUILD)/edgescope-trace $(BUILD)/edgescope-timing
+
+$(BUILD)/edgescope-timing: timing/main.cpp timing/window.hpp timing/elf.hpp agent/system.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< agent/system.cpp $(LDFLAGS) -o $@
+
+$(BUILD)/timing-target: tests/timing-target.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(FLAGS) $< -o $@
 
 $(BUILD):
 	mkdir -p $@
@@ -24,11 +30,16 @@ $(BUILD)/edgescope-trace: trace/main.cpp agent/system.cpp $(HEADERS) | $(BUILD)
 $(BUILD)/activity: tests/activity.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(FLAGS) $< -pthread $(LDFLAGS) -o $@
 
-test: all $(BUILD)/tests $(BUILD)/activity
+$(BUILD)/timing-tests: tests/timing.cpp timing/window.hpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< -o $@
+
+test: all $(BUILD)/tests $(BUILD)/activity $(BUILD)/timing-tests $(BUILD)/timing-target
+	$(BUILD)/timing-tests
+	! $(BUILD)/edgescope-timing --pid 1 --seconds 61 2>/dev/null
 	$(BUILD)/tests
 	$(BUILD)/edgescope --count 1 >/dev/null
 
-# Stage the two native programs only. Never install a service or change privileges.
+# Stage the three native programs only. Never install a service or change privileges.
 PREFIX ?= /usr/local
 BIN := $(DESTDIR)$(PREFIX)/bin
 
@@ -37,6 +48,8 @@ install: all
 	mkdir -p "$(BIN)"
 	test ! -e "$(BIN)/edgescope" && test ! -L "$(BIN)/edgescope"
 	test ! -e "$(BIN)/edgescope-trace" && test ! -L "$(BIN)/edgescope-trace"
+	test ! -e "$(BIN)/edgescope-timing" && test ! -L "$(BIN)/edgescope-timing"
+	install -m 0755 "$(BUILD)/edgescope-timing" "$(BIN)/edgescope-timing"
 	install -m 0755 "$(BUILD)/edgescope" "$(BIN)/edgescope"
 	install -m 0755 "$(BUILD)/edgescope-trace" "$(BIN)/edgescope-trace"
 
@@ -44,4 +57,6 @@ uninstall:
 	test ! -L "$(BIN)/edgescope" && test ! -L "$(BIN)/edgescope-trace"
 	cmp "$(BUILD)/edgescope" "$(BIN)/edgescope"
 	cmp "$(BUILD)/edgescope-trace" "$(BIN)/edgescope-trace"
-	rm -- "$(BIN)/edgescope" "$(BIN)/edgescope-trace"
+	test ! -L "$(BIN)/edgescope-timing"
+	cmp "$(BUILD)/edgescope-timing" "$(BIN)/edgescope-timing"
+	rm -- "$(BIN)/edgescope-timing" "$(BIN)/edgescope" "$(BIN)/edgescope-trace"

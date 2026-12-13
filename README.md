@@ -50,7 +50,7 @@ Tested on x86_64 Linux and an RK3568 target. Multi-core NPU data has parser cove
 
 ## Installation and overhead
 
-Use `make install PREFIX="$HOME/.local/edgescope"` to stage the two native tools in a new private directory. The gateway runs from the source tree. See the [installation and removal instructions](docs/guide.md#install-into-a-private-directory) and [measured collector overhead](docs/validation.md).
+Use `make install PREFIX="$HOME/.local/edgescope"` to stage the three native tools in a new private directory. The gateway runs from the source tree. See the [installation and removal instructions](docs/guide.md#install-into-a-private-directory) and [measured collector overhead](docs/validation.md).
 
 ## Migration checks
 
@@ -61,3 +61,7 @@ The offline analyzer also accepts legacy S22 CSV. It maps completed_fps to proce
 ### Native camera input
 
 With a compatible Linux camera supervisor, set `"camera":"native"` and `"target":{"unit":"example.service"}` in a device profile. Or run `build/edgescope --unit example.service --camera --count 3` on the device. Use the actual service name. A supervisor PID can replace the unit. The selected account must match the local publisher. The collector checks the peer and v2 layout, and keeps sampling the host when camera data is unavailable. This path needs only one SSH stream. Legacy profiles remain supported.
+
+### Optional accelerator timing
+
+Only on an approved test target, run `build/edgescope-timing --pid 1234 --seconds 10` with the actual worker PID. For browser controls add `"timing":{"binary":"/opt/example/bin/edgescope-timing","pid":1234}` to that profile. Omit the field to disable controls. Refresh the configured PID after a worker restart. Requires tracefs access and compatible symbols. The gateway never elevates privileges. See [limits and validation](docs/migration.md#p11).

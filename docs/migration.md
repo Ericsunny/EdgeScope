@@ -27,3 +27,13 @@ Windows 测试通过，合成 104、105、365 天样本保留 1 ns 交接时间�
 The Linux agent reads local v2 packets via SOCK_SEQPACKET. GCC 9.4 VM tests rejected incorrect peers, truncated and oversized messages, incompatible versions and instance changes. Replaced supervisor fixtures were rediscovered. AArch64 GCC 9.3 build passed. On RK3568, five matching serials had zero differences across the selected supervisor, progress and timing fields. Two simulated subscribers shared one native feed without a legacy reader. The original command was used only as a separate reference.
 
 通过同机 SOCK_SEQPACKET 直读 v2。VM 测试拒绝错误对端、短包、超长包、版本及实例错配，模拟服务更换后重新发现。交叉构建成功。RK3568 上独立参考命令与新采集器的五组相同序号，核对监督器、进度与时效字段无差异。双订阅共享一条原生流，原命令只作独立对照。
+
+## P11
+
+A separate opt-in reader uses private tracefs instances and unique uprobe groups. Global uprobe definitions exist during the session. Attaching can perturb every process mapping the same image, even with PID-filtered reporting. Use only on an approved idle test system. The browser starts one 60 s session per configured profile with no auto-retry. The last viewer leaving closes its pipe. The basic collector never attaches. Verify the worker PID before each run.
+
+The VM fixture produced complete calls. A duration limit, an interrupt, pipe EOF and target exit each left no private instance and the original empty uprobe definition hash. Build with `make test`, run `build/timing-target 9` on an isolated VM, then target its PID in a second terminal. Synthetic scheduler and driver events separated 7 ms asleep from runnable time and paired a 2 ms RGA job. Post CPU subtracts descheduled time. Wait covers sleep to wake inside a submitted ioctl, never pure accelerator execution time. RGA spans driver submission to interrupt across the device. Lost windows are invalid. VM hardware counters stayed null. No probes were attached to the production service.
+
+独立工具使用私有 tracefs 实例和唯一探针组。会话期间存在全局 uprobe 定义，即使按 PID 过滤，映射同一文件的其他进程也可能受扰。只在授权的隔离测试环境使用，每轮核实工作进程号。网页每个配置共享一轮 60 秒计时，不自动重试，最后一页离开即关闭管道。普通采集器不启探针。
+
+虚拟机上执行 `make test` 后运行 `build/timing-target 9`，在另一个终端指定该 PID。实测取得完整调用，超时、显式中断、管道断开和目标退出四种结束路径均无残留实例，全局定义哈希恢复。合成事件验证睡眠至唤醒 7 ms，不含等待调度，RGA 成功配对 2 ms。后处理 CPU 估算扣除被调离时间，NPU 等待只计提交 ioctl 内睡眠到唤醒，不能代表硬件纯执行时间。RGA 统计全设备驱动提交至中断。丢失窗口作废。虚拟机缺失的硬件指标留空，生产相机未挂探针。

@@ -52,6 +52,11 @@
         <div class="camDetails"><div id="detection" class="facts"></div><div id="recording" class="facts"></div><div id="delivery" class="facts"></div></div>
         <p id="camNote"></p>
       </section>
+      <section class="panel" id="timing" hidden>
+        <div class="row"><h2>加速器分段计时</h2><button type="button" id="timeToggle"></button></div>
+        <p id="timeStatus" aria-live="polite"></p>
+        <div class="camDetails"><div id="apiTimes" class="facts"></div><div id="waitTimes" class="facts"></div><div id="jobTimes" class="facts"></div></div>
+      </section>
       <div class="split">
         <section class="panel"><div class="row"><h2>目标进程</h2><a href="#tasks">查看线程 <i data-icon="arrow"></i></a></div>
           <div id="overviewTasks" class="scroll"></div>

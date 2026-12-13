@@ -20,6 +20,7 @@ jobs:
           make uninstall DESTDIR="$RUNNER_TEMP/stage"
           test ! -e "$RUNNER_TEMP/stage/usr/local/bin/edgescope"
           test ! -e "$RUNNER_TEMP/stage/usr/local/bin/edgescope-trace"
+          test ! -e "$RUNNER_TEMP/stage/usr/local/bin/edgescope-timing"
       - run: node --input-type=module --check < web/public/app.js
       - run: node --check web/public/analysis.mjs
       - run: node --test web/test.mjs tests/*.test.mjs

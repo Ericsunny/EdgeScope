@@ -164,3 +164,58 @@ test('HTTP is read only, keeps profile paths private and rejects unknown hosts a
     assert.equal((await get('/../config.example.json'))[0],404)
   } finally {server.shutdown()}
 })
+
+test('opt-in timing shares one bounded session and never retries an attachment',async()=>{
+  const timing={binary:'/opt/edgescope-timing',pid:45}
+  for(const bad of [{...timing,pid:'45'},{...timing,binary:'/opt/x;id'}])
+    assert.throws(()=>make({...device,timing:bad}))
+  const p=make({...device,timing}).get('test')
+  assert.equal(p.timing.at(-1),'exec nice -n 10 /opt/edgescope-timing --pid 45 --seconds 60 --pipe')
+  const jobs=[],x=client(),y=client()
+  const r=new Relay(p,()=>{const c=child();jobs.push(c);return c},{timing:70,idle:500,retry:5})
+  try{
+    r.join(x);r.join(y)
+    assert.equal(r.startTiming(),false)
+    jobs[0].stdout.write(JSON.stringify(sample())+'\n')
+    assert.ok(r.startTiming())
+    assert.equal(r.startTiming(),false)
+    jobs[1].stdout.write('{"schema":"edgescope-timing/1","calls":4,"left":59,"get_ms":1.3}\n')
+    jobs[0].stdout.write(JSON.stringify(sample(2))+'\n')
+    assert.equal(r.history.at(-1).timing.get_ms,1.3)
+    r.stopTiming()
+    assert.ok(jobs[1].stdin.writableEnded)
+    assert.ok(r.startTiming())
+    jobs[2].stdout.write('bad\n')
+    await wait(20)
+    assert.ok(r.timingState().failed)
+    assert.equal(jobs.length,3)
+    assert.ok(r.startTiming())
+    await wait(95)
+    assert.ok(jobs[3].stdin.writableEnded)
+    assert.ok(r.startTiming())
+    x.emit('close')
+    assert.ok(r.timingState().active)
+    y.emit('close')
+    assert.ok(jobs[4].stdin.writableEnded)
+    assert.equal(r.startTiming(),false)
+  } finally {r.stop()}
+})
+
+test('timing requests need an exact origin, opt-in header and configured profile',async()=>{
+  const device2={...device,id:'probe',timing:{pid:7,binary:'/opt/edgescope-timing'}}
+  const server=createMonitor(profiles({devices:[device,device2]}))
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const post=(id,headers)=>new Promise((resolve,reject)=>{
+    request({hostname:'127.0.0.1',port:server.address().port,method:'POST',path:'/timing/'+id+'/start',
+      headers:{Host:'127.0.0.1:'+port,...headers}},res=>{res.resume();resolve(res.statusCode)}).on('error',reject).end()
+  })
+  try{
+    const h={Origin:'http://127.0.0.1:'+port,'X-EdgeScope':'timing'}
+    assert.equal(await post('test',h),404)
+    assert.equal(await post('probe',{}),403)
+    assert.equal(await post('probe',{...h,Origin:'http://localhost'}),403)
+    assert.equal(await post('probe',{Origin:h.Origin}),403)
+    assert.equal(await post('probe',h),409)
+  } finally {server.shutdown()}
+})

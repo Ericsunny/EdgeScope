@@ -261,6 +261,34 @@ function hardware(l,r) {
   table('net',[T('网卡'),T('接收'),T('发送')],(l?.network??[]).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
 }
 
+let timing=null
+function renderTiming(){
+  $('timing').hidden=!timing
+  if(!timing) return
+  const {active,reading:r,failed}=timing
+  const ms=n=>format(n,2,' ms')
+  $('timeToggle').disabled=state!=='live' && !active
+  put('timeToggle',active?T('立即停止'):T('采样 60 秒'))
+  const note=state!=='live'?T('连接中断'):failed?T('计时提前结束，请检查权限、进程与符号'):
+    active?(r?T('剩余 ')+r.left+' s':T('等待探针数据')):T('按需启用，可能影响时延')
+  put('timeStatus',note+(r?' · '+(active?'':T('上次采样 '))+clock(r.at):'')+
+    (r?.loss?' · '+T('追踪丢失，当前窗口无效'):''))
+  facts('apiTimes',[['RKNN run',ms(r?.run_ms)],['RKNN get',ms(r?.get_ms)],
+    [T('后处理耗时'),ms(r?.post_ms)],[T('其余耗时'),ms(r?.other_ms)]])
+  facts('waitTimes',[[T('预处理至结果'),ms(r?.detect_ms)],[T('推理与后处理'),ms(r?.infer_ms)],
+    [T('NPU 阻塞等待'),ms(r?.wait_ms)],[T('后处理 CPU 估算'),ms(r?.post_cpu_ms)]])
+  facts('jobTimes',[[T('成功调用'),r?.calls??'—'],[T('RGA 全设备忙碌估算'),pct(r?.rga)],
+    [T('配对任务'),r?.jobs??'—']])
+}
+$('timeToggle').onclick=async()=>{
+  const stream=events
+  try {
+    const action=timing.active?'stop':'start'
+    const res=await fetch('/timing/'+$('device').value+'/'+action,{method:'POST',headers:{'X-EdgeScope':'timing'}})
+    if(!res.ok) throw Error('declined')
+  } catch { if(stream===events) put('timeStatus',T('操作未获确认，请检查连接')) }
+}
+
 function cameraDetails(c) {
   $('camera').hidden=!c
   if (!c) return
@@ -284,7 +312,7 @@ function cameraDetails(c) {
   facts('delivery',[[T('封段 / 失败'),text(c.sealed)+' / '+text(c.failed)],[T('交付 / 待交付'),text(c.delivery)+' / '+text(c.pending)],
     [T('交付错误 / 重试'),text(c.errors)+' / '+text(c.retries)],[T('拒绝开段'),text(c.refused)],
     [T('编码 / 归还失败'),text(c.encoder)+' / '+text(c.returns)],[T('恢复次数'),text(c.recovery)]])
-  put('camNote',c.state==='live'?T('结果年龄取最近一次有效接受的快照，速率按业务时间差分。分段探针未由本工具启动。'):
+  put('camNote',c.state==='live'?T('结果年龄取最近一次有效接受的快照，速率按业务时间差分。'):
     T('相机业务暂无有效数据。系统与硬件采集独立运行。'))
 }
 
@@ -294,6 +322,7 @@ function overview(l,r,current) {
   const freq=k=>mhz(r?.clocks.find(c=>c.kind===k)?.mhz)
   const c=current?.camera
   cameraDetails(c)
+  renderTiming()
   if(l) setupCards(['cpu','ram',r?'npu':'rx',l.thermal.length?'temp':'tx',...(c?['fps','hz','age','queue']:[])])
   else if(!keys.length) setupCards(['cpu','ram','rx','tx'])
   const meta={
@@ -393,11 +422,14 @@ $('export').onclick=()=>{
   let headers='time_utc,session,seq,mono_ms,cpu_pct,memory_pct,npu_peak_pct,temp_max_c,rx_KiB_s,tx_KiB_s,read_KiB_s,write_KiB_s'
   const data=windowRows(), camera=data.some(p=>p.camera)
   if(camera) headers+=',main_fps,accepted_hz,age_ms,ready_ms,lag_ms,queue_bytes,stale,gaps,encoder_failures,return_failures,result_source_ns,result_ready_ns,result_accept_ns'
+  const probes=data.some(p=>p.timing)?['calls','run_ms','get_ms','post_ms','post_cpu_ms','detect_ms','infer_ms','other_ms','wait_ms','rga','jobs']:[]
+  if(probes.length) headers+=','+probes.map(k=>'probe_'+k).join(',')
   const csv=[headers,...data.map(p=>{
     const c=p.camera??{}
     const cells=fields.map(k=>p[k])
     if(camera) cells.push(p.fps,p.hz,p.age,c.ready,c.lag,c.queue,c.stale,c.gaps,c.encoder,c.returns,
       c.result?.source,c.result?.ready,c.result?.accept)
+    cells.push(...probes.map(k=>p.timing?.[k]))
     return [new Date(p.at).toISOString(),p.session,...cells.map(x=>finite(x) || (typeof x==='string' && /^\d{1,20}$/.test(x))?x:'')].join(',')
   })].join('\r\n')
   const link=element('a')
@@ -409,6 +441,7 @@ $('export').onclick=()=>{
 }
 function connect(){
   events?.close()
+  timing=null
   rows=[]
   sample=frozen=null
   selected='cpu'
@@ -424,7 +457,9 @@ function connect(){
   const on=(event,fn)=>stream.addEventListener(event,e=>{
     if(stream===events) fn(JSON.parse(e.data))
   })
+  on('timing',data=>{timing=data;renderTiming()})
   on('snapshot',packet=>{
+    timing=packet.timing??null
     rows=packet.history
     state=packet.state
     sample=packet.latest

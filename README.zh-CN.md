@@ -59,7 +59,7 @@ Linux 构建还会生成 `build/edgescope-trace`。例如 `build/edgescope-trace
 
 ## 本地安装与卸载
 
-Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将两个原生程序放入指定目录的 bin 子目录。安装前须确认没有同名文件。浏览器网关仍从源码目录启动。保留当次编译产物，使用 `make uninstall PREFIX="$HOME/.local/edgescope"` 比对两个文件内容后再卸载。不会自动安装服务、模块或开机项。
+Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将三个原生程序放入指定目录的 bin 子目录。安装前须确认没有同名文件。浏览器网关仍从源码目录启动。保留当次编译产物，使用 `make uninstall PREFIX="$HOME/.local/edgescope"` 比对三个文件内容后再卸载。不会自动安装服务、模块或开机项。
 
 可使用 `make install DESTDIR="$PWD/stage" PREFIX=/usr/local` 在独立的临时目录准备安装文件。交叉编译时追加原来使用的 BUILD 和 CXX 参数。[实测开销](docs/validation.md) · [阶段验收](docs/next.md)
 
@@ -72,3 +72,7 @@ Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将�
 ### 原生相机输入
 
 在设备配置设置 `"camera":"native"` 和 `"target":{"unit":"example.service"}`，也可在设备上运行 `build/edgescope --unit example.service --camera --count 3`。将示例替换为实际单元名，也可指定监督器 PID。运行用户需与发布方相同。校验同机对端和 v2 布局，业务不可用时仍采系统数据。原生适配仅用一条 SSH 流，旧配置仍可用。
+
+### 按需加速器计时
+
+仅在获准的测试目标上使用 `build/edgescope-timing --pid 1234 --seconds 10`，将 1234 换成实际推理进程号。网页控制需要在对应设备配置中显式添加 `"timing":{"binary":"/opt/example/bin/edgescope-timing","pid":1234}`。默认关闭，进程重启后要更新 PID。要求有 tracefs 权限和匹配的函数符号，网关不会自动提权。详见[验收与限制](docs/migration.md#p11)。

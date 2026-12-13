@@ -1,0 +1,37 @@
+#include "../timing/window.hpp"
+#include <cassert>
+
+int main() {
+    edge::Window w(25);
+    w.scheduler=w.driver=w.rga=true;
+    w.read(" worker-25 [000] .... 1.000000: es_prep: (abc)");
+    w.event(25,1001,"es_infer:");
+    w.event(25,1002,"es_run:");
+    w.event(25,1003,"rknpu_submit_ioctl <-ioctl");
+    w.event(25,1004,"sched_switch: prev_pid=25 prev_state=S next_pid=9 ");
+    w.event(9,1011,"sched_wakeup: pid=25 target_cpu=003");
+    w.event(9,1014,"sched_switch: prev_pid=9 next_pid=25 ");
+    w.event(25,1015,"sys_exit: NR 29 = 0");
+    w.event(25,1016,"es_ran: result=0");
+    w.event(25,1017,"es_get:");
+    w.event(25,1019,"es_got: result=0");
+    w.event(25,1020,"sched_switch: prev_pid=25 prev_state=R next_pid=9 ");
+    w.event(9,1022,"sched_switch: prev_pid=9 next_pid=25 ");
+    w.event(25,1024,"es_release:");
+    w.event(9,1025,"es_end: result=0");
+    assert(!w.sum.count);
+    w.event(25,1025,"es_end: result=0");
+    w.event(99,1026,"rga2_dma_flush_range <-rga2_try_set_reg");
+    w.event(0,1028,"rga2_irq <-irq");
+    assert(w.sum.count==1 && w.sum.wait==7 && w.sum.run==14 && w.sum.get==2);
+    assert(w.sum.post==5 && w.sum.cpu==3 && w.sum.infer==24 && w.sum.detect==25);
+    assert(w.sum.jobs==1 && w.sum.busy==2);
+    assert(w.report(1000,1).find("\"rga\":0.2")!=std::string::npos);
+    w.event(25,1100,"es_prep:");
+    w.event(25,1101,"es_infer:");
+    w.event(25,1102,"es_run:");
+    w.event(25,1103,"es_ran: result=-1");
+    assert(w.phase==edge::Window::idle && !w.sum.count);
+    w.read("CPU:1 [LOST 10 EVENTS]");
+    assert(w.report(1000,0).find("\"rga\":null")!=std::string::npos);
+}

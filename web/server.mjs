@@ -31,6 +31,18 @@ export function createMonitor(devices, factory=profile=>new Relay(profile)) {
     res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     const h=req.headers
     if (h.host!==host || (h.origin && h.origin!==origin)) return reply(403)
+    if (req.method==='POST') {
+      const op=/^\/timing\/([A-Za-z0-9._-]+)\/(start|stop)$/.exec(req.url)
+      if (!op) return reply(405)
+      if (h.origin!==origin || h['x-edgescope']!=='timing' ||
+          (h['sec-fetch-site'] && h['sec-fetch-site']!=='same-origin') ||
+          h['transfer-encoding'] || Number(h['content-length']??0)!==0) return reply(403)
+      const r=relays.get(op[1])
+      if(!r?.profile.timing) return reply(404)
+      if(op[2]==='stop') r.stopTiming()
+      else if(!r.startTiming()) return reply(409)
+      return reply(204)
+    }
     if (req.method!=='GET') return reply(405)
     const page=req.url.replace(/^(\/|\/analysis\.html)\?lang=(?:en|zh-CN)$/, '$1')
     if (['cross-site','same-site'].includes(h['sec-fetch-site']) &&
