@@ -9,3 +9,11 @@
 在无录像器的 x86_64 Linux 5.4.0-216 上用 GCC 9.4.0 执行 `make -j2 test CXXFLAGS="-O2 -Werror"`，并行构建主机程序与测试，编译告警作为失败。通过。首次 SSH 连接被拒，恢复连接后在独立临时目录重跑。
 
 `build/edgescope --count 3 --interval-ms 250` 取三次样本。三行均能解析为 edgescope/1，序号 1、2、3，mono_ms 为 127633、127897、128142。错误的负次数返回 2。标准输入 EOF 时，60 秒间隔的 --pipe 模式在两秒外层时限内退出。运行依赖仅有 libstdc++、libgcc_s 和 libc。验收通过。
+
+## P02 · Linux 资源与任务
+
+2026-12-13。加入 procfs、sysfs 采集和四种选择器。速率取实际单调时间差。首次 GCC 9 优化构建在频率回退路径报告 maybe-uninitialized，改为先选择原始数据再解析一次，保留 -Werror。重新构建 x86_64 和 AArch64 成功。
+
+- 虚拟机 6 个逻辑核。对临时 sleep 依次使用 --pid、--name 和 --tid，均得到对应任务。首样本 CPU 为 null，下一次为 0。进程退出后为 not_found_or_denied，系统读数继续输出。--unit systemd-journald.service 选中日志服务。冲突的目标选项被拒绝。
+- `make test` 通过含括号的任务名、非连续核编号、PID 复用、计数回退、缺页、块设备、网络、调度等待和目标退出检查。
+- Linux 4.19.232 AArch64 实板独立临时目录，校验传输摘要后低优先级读取 3 次在运行的 systemd 服务。看到 4 核、2 个温区、4 个块设备、4 个网络接口、3 个进程和 7 个线程。没有停止或重配任何目标。验收通过。

@@ -1,10 +1,84 @@
 #include "core.hpp"
+#include "system.hpp"
+#include <filesystem>
+#include <unistd.h>
 #include <cassert>
 #include <iostream>
 #include <limits>
 
 using namespace edge;
+namespace fs = std::filesystem;
+
+struct Fixture {
+    string root;
+    Fixture() {
+        char path[] = "/tmp/edge-test.XXXXXX";
+        if (!mkdtemp(path)) throw std::runtime_error("mkdtemp");
+        root = path;
+    }
+    ~Fixture() { std::error_code ec; fs::remove_all(root, ec); }
+    void put(string path, string data) {
+        fs::create_directories(fs::path(root+path).parent_path());
+        std::ofstream out(root+path);
+        out << data;
+        assert(out);
+    }
+};
+
+static string sample_stat(int id, int ticks, int start) {
+    return std::to_string(id) + " (a ) b) S 1 2 3 4 5 6 7 8 9 10 " +
+        std::to_string(ticks) + " 0 0 0 20 0 1 0 " + std::to_string(start) + " 512 3";
+}
+
+static void linux_metrics() {
+    Task task;
+    assert(task_stat(sample_stat(77,300,456),task));
+    assert(task.id==77 && task.name=="a ) b" && task.ticks==300 && task.start==456);
+    assert(task.major==9 && task.faults==7 && task.rss==3);
+    assert(!task_stat("1 (oops",task));
+    Fixture f;
+    f.put("/proc/77/stat",sample_stat(77,300,456));
+    f.put("/proc/77/comm","a ) b\n");
+    f.put("/proc/78/status","Tgid:\t77\n");
+    f.put("/proc/77/task/78/stat",sample_stat(78,4,457));
+    f.put("/proc/77/task/78/schedstat","20000000 1000000 3");
+    f.put("/sys/fs/cgroup/system.slice/test.service/cgroup.procs","77\n");
+    f.put("/proc/stat","cpu 20 0 0 80 0 0 0 0\ncpu7 20 0 0 80 0 0 0 0\nctxt 10\n");
+    f.put("/sys/block/mmcblk0/size","2");
+    f.put("/proc/diskstats","1 0 mmcblk0 0 0 1 0 0 0 2\n");
+    f.put("/proc/net/dev","led: 50 0 0 0 0 0 0 0 100\n");
+    for (auto type : {"pid","name","tid","unit"}) {
+        Options o;
+        string k = type;
+        set_target(o,k,k=="pid"?"77":k=="tid"?"78":k=="unit"?"test.service":"a ) b");
+        string json = System(o,{f.root}).collect(1);
+        assert(json.find("\"pid\":77")!=string::npos && json.find("\"tid\":78")!=string::npos);
+    }
+    Options o;
+    set_target(o,"pid","77");
+    System system(o,{f.root});
+    auto a = system.collect(1000);
+    assert(a.find("\"cpu_pct\":null")!=string::npos);
+    f.put("/proc/stat","cpu 45 0 0 155 0 0 0 0\ncpu7 45 0 0 155 0 0 0 0\nctxt 90\n");
+    f.put("/proc/77/task/78/schedstat","30000000 3000000 5");
+    f.put("/proc/diskstats","1 0 mmcblk0 0 0 3 0 0 0 5\n");
+    f.put("/proc/net/dev","led: 56 0 0 0 0 0 0 0 115\n");
+    auto b=system.collect(2000);
+    for (string pair : {"\"id\":\"7\"","\"busy_pct\":25","\"switches_s\":80","\"rx_Bps\":6",
+                        "\"write_Bps\":1536","\"runnable_wait_ms_s\":2","\"running_ms_s\":10"})
+        assert(b.find(pair)!=string::npos);
+    f.put("/proc/77/stat",sample_stat(77,800,555));
+    f.put("/proc/net/dev","led: 2 0 0 0 0 0 0 0 3\n");
+    auto c=system.collect(3000);
+    assert(c.find("\"start_ticks\":\"555\",\"name\":\"a ) b\",\"state\":\"S\",\"cpu_pct\":null")!=string::npos);
+    assert(c.find("\"rx_Bps\":null")!=string::npos);
+    fs::remove(f.root+"/proc/77/stat");
+    assert(system.collect(4000).find("not_found_or_denied")!=string::npos);
+    std::cout<<"PASS selectors, sparse cores, rates, PID reuse, counter reset and target exit\n";
+}
+
 int main() {
+    linux_metrics();
     assert(quote("q\"\\\n") == "\"q\\\"\\\\\\u000a\"");
     assert(number({}) == "null");
     assert(number(0) == "0");

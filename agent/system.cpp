@@ -1,0 +1,267 @@
+#include "system.hpp"
+#include <unistd.h>
+
+namespace edge {
+void set_target(Options& options, const string& type, const string& value) {
+    if (!options.selector.empty()) throw std::invalid_argument("choose one target");
+    if (value.empty()) throw std::invalid_argument("empty target");
+    if (type == "pid" || type == "tid")
+        options.target = std::to_string(parse_int(value, 1, 2147483647));
+    else {
+        if (type == "unit") {
+            if (value.size() <= 8 || value.size() > 255 ||
+                value.compare(value.size()-8, 8, ".service") ||
+                value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@.-:") != string::npos)
+                throw std::invalid_argument("expected system.slice service name");
+        } else if (type != "name" || value.size() > 255)
+            throw std::invalid_argument("invalid name");
+        options.target = value;
+    }
+    options.selector = type;
+}
+
+// comm may contain spaces and ')'. The last ')' precedes field 3.
+bool task_stat(const string& line, Task& result) {
+    auto a = line.find('('), b = line.rfind(')');
+    if (a == string::npos || b == string::npos || b <= a) return false;
+    Task p;
+    std::istringstream prefix(line.substr(0, a)), rest(line.substr(b+1));
+    string discard;
+    uint64_t user, kernel;
+    if (!(prefix >> p.id) || p.id < 1 || !(rest >> p.state)) return false;
+    p.name = line.substr(a+1, b-a-1);
+    for (int i=4; i<=9; ++i) rest >> discard;
+    rest >> p.faults >> discard >> p.major >> discard >> user >> kernel;
+    for (int i=16; i<=21; ++i) rest >> discard;
+    if (!(rest >> p.start >> discard >> p.rss)) return false;
+    p.ticks = user + kernel;
+    result = std::move(p);
+    return true;
+}
+
+System::System(Options options, Files source)
+    : opt(std::move(options)), files(std::move(source)),
+      hz(sysconf(_SC_CLK_TCK)), page_kib(sysconf(_SC_PAGESIZE)/1024) {}
+
+Reading System::delta(const string& key, uint64_t value) {
+    current[key] = value;
+    auto it = previous.find(key);
+    if (it == previous.end()) return {};
+    return rate(it->second, value, dt);
+}
+
+string System::cpu(Object& system) {
+    Array cores;
+    Reading total, switches;
+    std::istringstream input(files.read("/proc/stat"));
+    string line;
+    while (std::getline(input,line)) {
+        std::istringstream row(line);
+        string label;
+        row >> label;
+        if (label == "ctxt") {
+            uint64_t n;
+            if (row >> n) switches = delta(label,n);
+            continue;
+        }
+        if (label.compare(0,3,"cpu") || (label.size()>3 && !digits(label.substr(3)))) continue;
+        uint64_t user,nice,kernel,idle,wait,irq,soft,steal;
+        if (!(row >> user >> nice >> kernel >> idle >> wait >> irq >> soft >> steal)) continue;
+        // guest and guest_nice have already been charged to user and nice.
+        auto busy = delta(label+"b",user+nice+kernel+irq+soft+steal);
+        auto rest = delta(label+"r",idle+wait);
+        Reading percentage;
+        if (busy && rest && *busy+*rest > 0) percentage = 100 * *busy / (*busy+*rest);
+        if (label == "cpu") total = percentage;
+        else {
+            Object item;
+            item.add("id",quote(label.substr(3)));
+            item.add("busy_pct",number(percentage));
+            auto path = "/sys/devices/system/cpu/"+label+"/cpufreq/";
+            auto freq = files.read(path+"scaling_cur_freq");
+            if (freq.empty()) freq = files.read(path+"cpuinfo_cur_freq");
+            item.add("mhz",number(scalar(freq,.001)));
+            cores.add(item.str());
+        }
+    }
+    system.add("cpu_pct", number(total));
+    system.add("switches_s", number(switches));
+    return cores.str();
+}
+
+string System::memory() {
+    Object m;
+    std::istringstream in(files.read("/proc/meminfo"));
+    string key, line;
+    std::map<string,double> values;
+    while (std::getline(in,line)) {
+        std::istringstream row(line);
+        double n;
+        if (row >> key >> n) values[key] = n;
+    }
+    for (auto key : {"MemTotal","MemAvailable","MemFree","Cached","Dirty","Writeback","SwapTotal","SwapFree"}) {
+        auto it = values.find(string(key)+":");
+        m.add(string(key)+"_kib",it==values.end() ? "null" : number(it->second));
+    }
+    return m.str();
+}
+
+string System::thermals() {
+    Array zones;
+    for (auto& name : files.list("/sys/class/thermal")) {
+        if (name.compare(0,12,"thermal_zone") || !digits(name.substr(12))) continue;
+        string base = "/sys/class/thermal/"+name+"/";
+        Object item;
+        item.add("name",quote(trim(files.read(base+"type"))));
+        item.add("celsius",number(scalar(files.read(base+"temp"),.001)));
+        zones.add(item.str());
+    }
+    return zones.str();
+}
+
+string System::disks() {
+    Array disks;
+    auto whole = files.list("/sys/block");
+    std::istringstream input(files.read("/proc/diskstats"));
+    string line;
+    while (std::getline(input,line)) {
+        std::istringstream row(line);
+        uint64_t n, reads, writes;
+        string dev;
+        if (!(row >> n >> n >> dev >> n >> n >> reads >> n >> n >> n >> writes)) continue;
+        if (!std::binary_search(whole.begin(),whole.end(),dev) ||
+            !dev.compare(0,4,"loop") || (!dev.compare(0,3,"ram") && digits(dev.substr(3)))) continue;
+        Object disk;
+        disk.add("name", quote(dev));
+        disk.add("read_Bps", number(delta("disk/r/"+dev,reads*512)));
+        disk.add("write_Bps", number(delta("disk/w/"+dev,writes*512)));
+        disks.add(disk.str());
+    }
+    return disks.str();
+}
+
+string System::interfaces() {
+    Array devices;
+    std::istringstream input(files.read("/proc/net/dev"));
+    string line;
+    while (std::getline(input,line)) {
+        auto split = line.rfind(':');
+        if (split == string::npos) continue;
+        string name = trim(line.substr(0,split));
+        std::istringstream row(line.substr(split+1));
+        uint64_t rx,tx,n;
+        row >> rx;
+        for (int i=0;i<7;++i) row >> n;
+        if (!(row >> tx)) continue;
+        Object device;
+        device.add("name",quote(name));
+        device.add("rx_Bps",number(delta("net/r/"+name,rx)));
+        device.add("tx_Bps",number(delta("net/t/"+name,tx)));
+        devices.add(device.str());
+    }
+    return devices.str();
+}
+
+string System::describe(const Task& p, const string& path, bool thread) {
+    Object obj;
+    string key = path+"/"+std::to_string(p.start)+"/";
+    obj.add(thread ? "tid" : "pid",std::to_string(p.id));
+    obj.add("start_ticks",quote(std::to_string(p.start)));
+    obj.add("name",quote(p.name));
+    obj.add("state",quote(p.state));
+    auto busy = delta(key+"cpu",p.ticks);
+    obj.add("cpu_pct",number(busy && hz>0 ? Reading(*busy*100/hz) : Reading()));
+    obj.add("minor_faults_s",number(delta(key+"min",p.faults)));
+    obj.add("major_faults_s",number(delta(key+"maj",p.major)));
+    if (thread) {
+        std::istringstream sched(files.read(path+"/schedstat"));
+        uint64_t runtime,delay,slices;
+        Reading run,wait;
+        if ((sched >> runtime >> delay >> slices) && runtime) {
+            run = delta(key+"runtime", runtime);
+            wait = delta(key+"delay", delay);
+        }
+        obj.add("running_ms_s",number(run ? Reading(*run/1e6) : Reading()));
+        obj.add("runnable_wait_ms_s",number(wait ? Reading(*wait/1e6) : Reading()));
+    } else {
+        obj.add("rss_kib",number(page_kib>0 && p.rss>=0 ? Reading(p.rss*double(page_kib)) : Reading()));
+    }
+    return obj.str();
+}
+
+string System::processes() {
+    Object result;
+    Array tasks;
+    const auto& type = opt.selector;
+    const auto& arg = opt.target;
+    result.add("by",quote(type));
+    result.add("value",quote(arg));
+    std::vector<string> candidates;
+    bool truncated = false;
+    if (type == "pid") candidates.push_back(arg);
+    if (type == "name") candidates = files.list("/proc");
+    if (type == "tid") {
+        std::istringstream input(files.read("/proc/"+arg+"/status"));
+        string row;
+        while (std::getline(input,row))
+            if (!row.compare(0,5,"Tgid:")) candidates.push_back(trim(row.substr(5)));
+    }
+    if (type == "unit") {
+        for (auto parent : {"/sys/fs/cgroup/system.slice/", "/sys/fs/cgroup/systemd/system.slice/"}) {
+            std::istringstream input(files.read(parent+arg+"/cgroup.procs"));
+            string pid;
+            while (input >> pid) candidates.push_back(pid);
+            if (!candidates.empty()) break;
+        }
+    }
+    unsigned count = 0, threads = 0;
+    for (auto& pid : candidates) {
+        if (!digits(pid)) continue;
+        string path = "/proc/"+pid;
+        if (type == "name" && trim(files.read(path+"/comm")) != arg) continue;
+        Task p;
+        if (!task_stat(files.read(path+"/stat"),p) || (type=="name" && p.name!=arg)) continue;
+        if (count >= 32) { truncated = true; break; }
+        auto tids = type == "tid" ? std::vector<string>{arg} : files.list(path+"/task");
+        Array children;
+        bool found = false;
+        for (auto& id : tids) {
+            if (!digits(id)) continue;
+            if (threads >= 256) { truncated=true; break; }
+            auto sub = path+"/task/"+id;
+            Task t;
+            if (!task_stat(files.read(sub+"/stat"), t)) continue;
+            children.add(describe(t,sub,true));
+            ++threads;
+            found = true;
+        }
+        Task check;
+        if ((type=="tid" && !found) || !task_stat(files.read(path+"/stat"),check) || check.start!=p.start) continue;
+        Object item;
+        item.add("process",describe(p,path,false));
+        item.add("threads",children.str());
+        tasks.add(item.str());
+        ++count;
+    }
+    result.add("status",quote(type.empty() ? "disabled" : count ? "ok" : "not_found_or_denied"));
+    result.add("truncated",truncated ? "true" : "false");
+    result.add("items",tasks.str());
+    return result.str();
+}
+
+string System::collect(int64_t now_ms) {
+    dt = last_ms < 0 ? 0 : (now_ms-last_ms)/1000.;
+    last_ms = now_ms;
+    Object system;
+    auto cores = cpu(system);
+    system.add("cores",cores);
+    system.add("memory",memory());
+    system.add("thermal",thermals());
+    system.add("disks",disks());
+    system.add("network",interfaces());
+    system.add("target",processes());
+    previous = std::move(current);
+    current.clear();
+    return system.str();
+}
+} // namespace edge

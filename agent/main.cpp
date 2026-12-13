@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "system.hpp"
 #include <chrono>
 #include <csignal>
 #include <cstring>
@@ -17,7 +18,8 @@ void usage() {
     std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
               << "  --interval-ms 250..60000  default 1000\n"
               << "  --count N                 exit after N samples\n"
-              << "  --pipe                    exit when stdin closes\n";
+              << "  --pipe                    exit when stdin closes\n"
+              << "  --pid PID | --tid TID | --name COMM | --unit NAME.service\n";
 }
 
 Options parse(int argc, char** argv) {
@@ -29,6 +31,8 @@ Options parse(int argc, char** argv) {
         string value = argv[i];
         if (arg == "--count") opt.count = parse_int(value, 1, 10000000);
         else if (arg == "--interval-ms") opt.interval = parse_int(value, 250, 60000);
+        else if (arg == "--pid" || arg == "--tid" || arg == "--name" || arg == "--unit")
+            set_target(opt, arg.substr(2), value);
         else throw std::invalid_argument("unknown option");
     }
     return opt;
@@ -52,6 +56,7 @@ int run(const Options& opt) {
     Object host;
     host.add("arch", quote(info.machine));
     host.add("kernel", quote(info.release));
+    System system(opt);
     auto deadline = steady_clock::now();
     for (uint64_t seq = 1; !stopping; ++seq) {
         auto now = steady_clock::now();
@@ -61,6 +66,7 @@ int run(const Options& opt) {
         sample.add("seq", std::to_string(seq));
         sample.add("mono_ms", std::to_string(ms));
         sample.add("host", host.str());
+        sample.add("linux", system.collect(ms));
         std::cout << sample.str() << '\n' << std::flush;
         if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
         deadline += milliseconds(opt.interval);
