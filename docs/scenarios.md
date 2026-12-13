@@ -36,3 +36,30 @@ Both 1080p clips showed a person in visual spot checks every ten frames. Raw and
 All 496 decoded frame checksums matched after offline stream copy assuming 30 FPS. Original timing is approximate in these copies. Both original MP4 and receipt pairs were empty at inspection. The expected exit was 1. A pixel mismatch also returns 1, invalid evidence returns 2 and nonempty files alone return 3 pending verification. The audit passed, original delivery availability failed. Neither the cause of empty files nor the rate of unrecorded people can be inferred from saved events.
 
 隔离副本按假设的 30 FPS 直接封装，原始采集时序只能近似保留。496 帧解码像素摘要全部一致。检查时两组原 MP4 和回执均为空，按预期退出 1。像素不符也返回 1，证据无效为 2，仅知文件非空为 3 待核验。排查通过，原交付可用性失败。空文件成因和未录入人次的比例无法从已存片段推断。
+
+## P24 · Slow RTSP reader / 慢客户端
+
+Use a private Linux VM with FFmpeg. Set CAMERA to the pinned checkout. The optional test links its actual ring and RTSP server with the EdgeScope diagnostic reader. Compile from the EdgeScope root. Generate one keyframe and feed it at 30 Hz for five seconds. Run each trial with fresh output names, alone, stalled, stalled, alone. Both clients use loopback TCP. The stalled reader stops after PLAY and requests a 4096-byte receive buffer.
+
+在独立 Linux 虚拟机安装 FFmpeg。CAMERA 指向上方指定的相机源码。可选测试直接编译真实 RTSP 分发环并调用 EdgeScope 诊断读取器。在 EdgeScope 根目录编译，生成一张关键帧，以 30 Hz 重复投环五秒。按单端、停读、停读、单端顺序使用独立输出名。两个客户端均走本机 TCP，停读端申请 4096 字节接收缓冲，在 PLAY 后停止读取。
+
+```sh
+cc -O2 -Wall -Wextra -Werror -pthread -DENTRANCE_NEXT -I"$CAMERA" -c tests/cases/loopback.c -o loop.o
+cc -O2 -Wall -Wextra -Werror -c "$CAMERA/src/preview/rtsp_policy.c" -o policy.o
+g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iagent tests/cases/snapshot.cpp agent/diagnostics.cpp agent/system.cpp loop.o policy.o -Wl,--wrap=send -o loopback
+ffmpeg -nostdin -v error -f lavfi -i testsrc2=size=1280x720:rate=30 -frames:v 1 -c:v libx264 -preset ultrafast -qp 16 -f h264 idr.h264
+timeout 14 ./loopback stalled idr.h264 normal.md5 samples.ndjson
+node tools/report.mjs --preview-trial samples.ndjson normal.md5
+```
+
+[Test results / 四轮实测](preview-trials.csv) · Linux 5.4 x86_64 · GCC 9.4 · FFmpeg 4.2.7 · IDR 67562 bytes
+
+In both pressure trials the stalled Send-Q reached 262776 bytes while the healthy reader was active. Each saw 13 overlapping pressure samples, 900 ms maximum visible lag and three observations outside the ring. The server retired the stalled connection (`why=stall`). Ring payload peaked at 2026860 bytes under 2 MiB. Push P95 was 0.410 / 0.396 / 0.446 / 0.377 ms. No evidence of a producer stall here. This exercise bypasses capture and encoding, uses only keyframes and does not measure player rendering, GOP recovery or production-network jitter.
+
+两次停读试验的 Send-Q 均达到 262776 字节。正常端在线期间分别有 13 个样本超过阈值。环内可见最大落后 900 ms，另各有三次游标已出环，服务端因停滞断开慢端。环内载荷峰值 2026860 字节，低于 2 MiB。四次投环 P95 依次为 0.410、0.396、0.446、0.377 ms。此场景未见生产端阻塞。测试绕过采集和编码，全为关键帧，无法判断真实网络抖动、GOP 恢复或最终渲染。
+
+**Timestamp finding / 时间戳问题**
+
+The initial 90-frame trial exposed duplicate startup PTS and mixed server logs with samples. Repeats separated the streams and kept one startup frame plus 90 steady frames. All four runs had 92 channel-0 RTP markers at the send boundary with 3000 ticks between each. The decoder produced 91 frames including an initial repeated zero and 89 continuous steady deltas. Two further runs with `EDGESCOPE_FFMPEG_TRACE=1` showed demuxer packet PTS `NOPTS, 0, 3000` and decoder frame PTS `0, 0, 3000` in both modes. Isolation passed. Continuous decoder PTS from the first frame did not. `isolated` tests pressure isolation, while `firstPtsDelta` records that independent finding.
+
+首轮 90 帧发现启动时间戳重复，且日志混入采样。复测分离输出，保留一帧启动数据和 90 帧稳态数据。四轮发送侧正常端各 92 个 RTP 帧尾标记，步长均为 3000。解码均得到 91 帧，首对为重复零，稳态 89 个间隔全部连续。再开启上述追踪变量各测一轮，两种模式的解复用包 PTS 均为 `NOPTS, 0, 3000`，解码帧为 `0, 0, 3000`。停读隔离通过，启动首帧起的解码时间戳连续性未通过。报告中分别查看 `isolated` 与 `firstPtsDelta`。

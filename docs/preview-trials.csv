@@ -1,0 +1,5 @@
+trial,mode,pressure_samples,max_stalled_send_bytes,max_normal_send_bytes,max_in_ring_lag_ms,outside_samples,retired,ring_peak_bytes,push_p95_ms,interval_p95_ms,rtp_markers,bad_steps,decoded,first_pts_delta,steady_steps
+1,alone,0,,16992,,0,false,2026860,0.40952,34.137206,92,0,91,0,89
+2,stalled,13,262776,39,900,3,true,2026860,0.395882,34.022727,92,0,91,0,89
+3,stalled,13,262776,8496,900,3,true,2026860,0.446321,34.059484,92,0,91,0,89
+4,alone,0,,9912,,0,false,2026860,0.377392,34.240872,92,0,91,0,89
