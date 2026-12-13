@@ -107,6 +107,14 @@ function draw(){
   $('bar').hidden=!p
   if(!p){put('legend','');put('info','');return}
   // Keep original device timestamps below the proportional bar.
+  if(data.kind==='locks'){
+    put('traceTitle',T('锁等待与持有'))
+    const total=p.wait_ms+p.hold_ms
+    $('part').style.width=(total?100*p.wait_ms/total:0)+'%'
+    put('legend','TID '+p.tid+' · Mutex '+p.lock+' · '+T('重叠持有线程')+' '+(p.previousOwner??'—'))
+    put('info',T('锁申请至获得 · ms')+' '+fmt(p.wait_ms)+' · '+T('持锁 · ms')+' '+fmt(p.hold_ms))
+    return
+  }
   if(data.kind==='frames'){
     put('traceTitle',T('逐帧时间线'))
     const x=Math.max(p.process_ms??0,p.buffer_ms??0)

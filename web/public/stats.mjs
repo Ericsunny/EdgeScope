@@ -1,5 +1,6 @@
 // Shared by the offline browser page and Node CLI. No filesystem or network here.
 export const fields={
+  wait_ms:'锁申请至获得 · ms',hold_ms:'持锁 · ms',
   interval_ms:'编码完成间隔 · ms',dq_interval_ms:'出队间隔 · ms',process_ms:'出队至编码完成 · ms',buffer_ms:'持有缓冲 · ms',
   cpu_pct:'CPU · %',memory_pct:'内存 · %',npu_peak_pct:'NPU · %',temp_max_c:'最高温度 · °C',
   rx_KiB_s:'接收 · KiB/s',tx_KiB_s:'发送 · KiB/s',read_KiB_s:'读 · KiB/s',write_KiB_s:'写 · KiB/s',
@@ -135,11 +136,42 @@ function frames(lines){
     metrics:Object.fromEntries(['interval_ms','dq_interval_ms','process_ms','buffer_ms'].map(k=>[k,describe(timeline.map(p=>p[k]))]))}
 }
 
+function lockSpans(lines){
+  const rows=lines.map(l=>JSON.parse(l)), end=rows.pop()
+  const ns=x=>typeof x==='string'&&/^\d{1,20}$/.test(x)&&BigInt(x)<=18446744073709551615n
+  check(end?.schema==='edgescope/lock-end/1' && end.count===rows.length && end.lost===0 &&
+    natural(end.pid)&&end.pid>0,'追踪不完整或有丢失')
+  const threads=new Set(),locks=new Map()
+  for(const p of rows){
+    check(p?.schema==='edgescope/lock/1'&&natural(p.tid)&&p.tid>0&&[p.lock,p.request,p.acquired,p.release].every(ns)&&
+      BigInt(p.request)<=BigInt(p.acquired)&&BigInt(p.acquired)<=BigInt(p.release),'锁记录无效')
+    threads.add(p.tid)
+    if(!locks.has(p.lock))locks.set(p.lock,[])
+    locks.get(p.lock).push(p)
+  }
+  const timeline=[],ms=x=>Number(x)/1e6
+  for(const group of locks.values()){
+    group.sort((a,b)=>Number(BigInt(a.acquired)-BigInt(b.acquired)))
+    let previous=null
+    for(const p of group){
+      const a=BigInt(p.acquired), r=BigInt(p.request), end=BigInt(p.release)
+      check(!previous || BigInt(previous.release)<=a,'锁记录无效')
+      const overlap=previous && previous.tid!==p.tid && BigInt(previous.release)>r
+      timeline.push({...p,wait_ms:ms(a-r),hold_ms:ms(end-a),previousOwner:overlap?previous.tid:null})
+      previous=p
+    }
+  }
+  timeline.sort((a,b)=>Number(BigInt(a.request)-BigInt(b.request)))
+  return {kind:'locks',pid:end.pid,rows:timeline.length,threads:threads.size,timeline,
+    metrics:Object.fromEntries(['wait_ms','hold_ms'].map(k=>[k,describe(timeline.map(x=>x[k]))]))}
+}
+
 export function parse(text){
   check(typeof text==='string' && text.length<=16*1024*1024,'记录文件超过 16 MiB')
   const lines=text.trim().split(/\r?\n/)
   check(lines.length>1 && lines.length<=100001,'需要 1 到 100000 条数据')
   if(lines[0].startsWith('epoch,frame_seq,'))return frames(lines)
+  if(lines[0].startsWith('{')&&JSON.parse(lines[0]).schema==='edgescope/lock/1')return lockSpans(lines)
   return lines[0].startsWith('{')?switches(lines):snapshots(lines)
 }
 

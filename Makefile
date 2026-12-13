@@ -3,7 +3,7 @@ BUILD ?= build
 CPPFLAGS += -Iagent
 CXXFLAGS ?= -O2
 FLAGS = -std=c++17 -Wall -Wextra -Wpedantic
-HEADERS = $(wildcard agent/*.hpp trace/*.hpp)
+HEADERS = $(wildcard agent/*.hpp) trace/pmu.hpp
 CORE = $(filter-out agent/main.cpp,$(wildcard agent/*.cpp))
 
 .PHONY: all test
@@ -33,7 +33,11 @@ $(BUILD)/activity: tests/activity.cpp | $(BUILD)
 $(BUILD)/timing-tests: tests/timing.cpp timing/window.hpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< -o $@
 
-test: all $(BUILD)/tests $(BUILD)/activity $(BUILD)/timing-tests $(BUILD)/timing-target
+$(BUILD)/locks: tests/locks.cpp trace/locks.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(FLAGS) $< -pthread -o $@
+
+test: all $(BUILD)/tests $(BUILD)/activity $(BUILD)/timing-tests $(BUILD)/timing-target $(BUILD)/locks
+	$(BUILD)/locks > $(BUILD)/locks.ndjson
 	$(BUILD)/timing-tests
 	! $(BUILD)/edgescope-timing --pid 1 --seconds 61 2>/dev/null
 	$(BUILD)/tests

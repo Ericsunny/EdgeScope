@@ -42,3 +42,9 @@ Offline analysis highlights intervals above a threshold for the selected input. 
 `build/edgescope-trace --tid 1234 --pmu-ms 850` measures your chosen test thread (100–60000 ms). `--pid` selects its initial threads. Grouped user cycles and instructions scale by enabled/running time. IPC is null for zero cycles. Denial, task change, unavailable or unscheduled groups fail without fabricated counts. VM refused access. A private RK3568 collector produced 10,088,407 cycles and 4,573,389 instructions (IPC 0.4533). No camera task was targeted. No call stacks or cache claims.
 
 上述命令测指定测试线程，进程模式只看初始线程。用户态周期和指令同组计数，按启用时间与实际运行时间的比值缩放，周期为零不报 IPC。虚拟机拒绝访问，未放宽权限。RK3568 独立低优先级采集器测得 10088407 周期、4573389 指令，IPC 0.4533。无相机进程挂载，不含函数栈或缓存命中率。
+
+## P17 · Separate mutex waits from scheduling gaps
+
+Use `trace/locks.hpp` in a test build as in `tests/locks.cpp`. Give each thread a private bounded log, then write all logs once after join. Import `build/locks.ndjson` or use the report CLI. A VM fixture showed 53.133 ms acquisition and an overlapping prior holder (52.460 ms hold). Wait includes scheduling. No inference from off-CPU alone. Incomplete, overlapping holds and lost logs are rejected.
+
+按 tests/locks.cpp 在测试版本显式接入，线程独享定长缓冲，结束后一次写出，在离线页或 CLI 导入。虚拟机夹具观察到申请 53.133 ms 与前一线程持锁 52.460 ms 存在重叠。申请耗时也含调度，不将离核直接认定为锁等待。缺结束、互斥持有重叠或丢失会拒绝。

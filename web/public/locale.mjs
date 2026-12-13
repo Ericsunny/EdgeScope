@@ -1,5 +1,10 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "锁申请至获得 · ms": "Lock acquisition · ms",
+  "持锁 · ms": "Lock held · ms",
+  "锁记录无效": "Invalid mutex intervals",
+  "锁等待与持有": "Mutex wait and hold",
+  "重叠持有线程": "Overlapping prior owner",
   "异常阈值或窗口无效": "Invalid incident threshold or context",
   "完成间隔阈值 ms": "Completion interval threshold ms",
   "下一处异常": "Next incident",
