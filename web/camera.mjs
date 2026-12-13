@@ -6,6 +6,23 @@ const round=x=>valid(x)?Number(x.toFixed(2)):null
 const ms=x=>round(Number(x)/1e6)
 const timeMs=n=>Number(n/1000000n)+Number(n%1000000n)/1e6
 const max64=(1n<<64n)-1n
+// Admission is independent of capture health and of an already open segment.
+export function admission(s,f,volume) {
+  const mask=v=>Number.isInteger(v)&&v>=0&&v<=3
+  const count=v=>Number.isSafeInteger(v)&&v>=0
+  const known=mask(s.admission)&&mask(f.admission)
+  const flags=known?s.admission|f.admission:0
+  const blocked=[flags&1,flags&2,volume>1,f.preroll_ready===0,f.cooldown===1,f.throttled===1]
+  const complete=known && volume===1 && f.preroll_ready===1 && f.cooldown===0 && f.throttled===0
+  const counts=f.open_reject
+  return {wanted:mask(s.admission)?s.admission:null,applied:mask(f.admission)?f.admission:null,
+    mismatch:known&&s.admission!==f.admission,
+    allowed:blocked.some(Boolean)?false:complete?true:null,blocked:blocked.map(Boolean),
+    seconds:count(s.blocked_ms)?s.blocked_ms/1000:null,
+    counters:Array.isArray(counts)&&counts.length===6&&counts.every(count)?counts:null,
+    orphans:count(s.orphans)?s.orphans:null,bytes:count(s.orphan_bytes)?s.orphan_bytes:null}
+}
+
 export function decodeSnapshot(line){
   // Quote decimal tokens before the JSON parser can round them to binary64.
   const exact=line.replace(/("(?:instance|[a-z_]+_ns)"\s*:\s*)(\d+)(?=\s*[,}])/g,'$1"$2"')
@@ -59,7 +76,7 @@ export class Camera {
       const s=typeof line==='string'?decodeSnapshot(line):line
       if (s.unavailable) return this.reset()
       const f=s.frame
-      if (s.schema_version!==2 || typeof s.instance!=='string' ||
+      if (![2,3].includes(s.schema_version) || typeof s.instance!=='string' ||
           !/^[1-9]\d{0,19}$/.test(s.instance) || !f || !Array.isArray(f.reject) ||
           ![s.now_ns,f.sent_ns,f.complete_ns].every(ns) ||
           ![s.owner,s.recorder,f.serial,f.epoch,f.generation,
@@ -95,6 +112,7 @@ export class Camera {
           .map(k=>[k,round(probe[k])])) : null
       return this.last={
         state:'live', key, serial:f.serial, nowMs:timeMs(s.now_ns), sentMs:timeMs(f.sent_ns),
+        gate:admission(s,f,volume?f.volume_state:0),
         owner:s.owner,pid:s.recorder,completed:f.completed,accepted:f.accepted,received:f.received,
         fps:dt>=.4?round((f.completed-base.completed)/dt):null,
         hz:dt>=.4?round((f.accepted-base.accepted)/dt):null,seconds:round(dt),

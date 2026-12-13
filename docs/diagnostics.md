@@ -1,0 +1,26 @@
+# P14–P22 · Diagnostic acceptance / 专项验收
+
+[English](../README.md) · [中文](../README.zh-CN.md)
+
+| Stage / 阶段 | Acceptance | 验收条件 |
+|---|---|---|
+| P14 | Frame timelines by epoch and sequence. Reproduce the 42.391 ms completion interval. | 逐帧时间线，按轮次与序号隔离，用纳秒复算 2805 帧的 42.391 ms。 |
+| P15 | Bounded incident capture with context, overlaps, boundary and truncation tests. | 异常触发保留前后记录，覆盖重叠、边界及截断。 |
+| P16 | Bounded PMU collection. Check cycles, instructions, multiplexing, denial and unsupported events. | 限时 PMU，验证周期、指令、复用、无权限和不可用。 |
+| P17 | Separate off-CPU intervals from lock evidence. Verify waits, holds and missing events. | 区分线程离核与锁竞争，验证等待、持锁、丢事件。 |
+| P18 | Validate identity, clock, event types and bounds with a non-camera producer. | 通用事件接入，验证身份、时钟、类型、限额及非相机案例。 |
+| P19 | Pair labels and verified deliveries once. Distinguish sampling phase, misses and false alarms. | 独立标注与实际交付一对一核对，区分相位、漏录和误报。 |
+| P20 | Read-only BSP diagnostics. Distinguish binding, topology and source evidence, including missing nodes. | 只读 BSP 观测，缺节点降级，区分绑定、媒体拓扑与源端证据。 |
+| P21 | Joint regression gates with thresholds, zero baselines, missing samples and exit codes. | 多指标同时验收，覆盖阈值、零基线、样本不足和退出码。 |
+| P22 | Exercise RK3568 and Linux. Separate additional SoC fixtures from hardware results. | RK3568 与 Linux 验证，其他 SoC 样本隔离，列明实测范围。 |
+
+Use isolated data. No service changes, device reconfiguration or concurrent production probes.
+使用隔离数据，不修改服务或硬件设置，不在正式进程并发挂探针。
+
+## Camera admission / 录像准入
+
+The new local snapshot v3 appends six reason counters, cooldown, writer pressure, controller block duration and unproven files. Legacy v2 flags still show a known block. Missing reasons keep admission unknown. Rejection counts can overlap. A green gate does not reserve writer capacity. No upgrade of the recording service is required for the existing dashboard.
+
+本地 v3 追加六项原因计数、冷却、写段器压力、监督器阻止时长及未决文件。兼容 v2 的已知禁止标志。缺少完整信息时显示未知。两个禁止原因可以同时计数，允许不等于已预留写段容量。旧录像服务可继续使用现有看板。
+
+Checks / 验证　Native packet length, identity and v2/v3 tests, web masks 0–3 and delayed apply passed on the host. 主机已验证包长、身份、新旧协议、标志 0–3 及控制延迟。

@@ -126,7 +126,7 @@ static void camera_checks(){
     uint64_t now=uint64_t(t.tv_sec)*1000000000+t.tv_nsec;
     Snapshot s{};
     s.owner=owner; s.recorder=owner; s.instance=UINT64_MAX;
-    s.version=2; s.length=sizeof s; s.now_ns=now;
+    s.version=2; s.length=v2_bytes; s.now_ns=now;
     auto& f=s.frame;
     f.version=2; f.size=sizeof f; f.instance=s.instance; f.serial=1; f.phase=2;
     f.sent_ns=now; f.complete_ns=now-10; f.epoch=f.generation=f.health=1;
@@ -141,8 +141,12 @@ static void camera_checks(){
     int fd[2];
     assert(socketpair(AF_UNIX,SOCK_SEQPACKET,0,fd)==0);
     Snapshot out{};
-    assert(send(fd[0],&s,sizeof s,0)==sizeof s);
+    assert(send(fd[0],&s,v2_bytes,0)==v2_bytes);
     assert(!receive(fd[1],owner+1,out) && receive(fd[1],owner,out));
+    s.version=f.version=3; s.length=sizeof s; f.size=448;
+    s.open_reject[2]=4; s.orphans=1; s.blocked_since_ns=now-5;
+    assert(send(fd[0],&s,sizeof s,0)==sizeof s && receive(fd[1],owner,out));
+    assert(encode(out,now).find("\"open_reject\":[0,0,4,0,0,0]")!=string::npos);
     assert(send(fd[0],&s,sizeof s-1,0)==sizeof s-1 && !receive(fd[1],owner,out));
     char large[sizeof s+1]={};
     assert(send(fd[0],large,sizeof large,0)==sizeof large && !receive(fd[1],owner,out));

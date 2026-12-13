@@ -1,5 +1,18 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "新开段准入": "New segment admission",
+  "监督器 / 录像器": "Supervisor / recorder",
+  "待同步": "Applying",
+  "禁止时长": "Blocked for",
+  "未决段 / 字节": "Unproven groups / bytes",
+  "写入停滞": "Writer stalled",
+  "交付积压": "Delivery backlog",
+  "预录不足": "Short pre-roll",
+  "冷却中": "Cooldown",
+  "写段器容量": "Writer capacity",
+  "允许": "Allowed",
+  "禁止": "Blocked",
+  "拒绝原因与次数": "Rejections by reason",
   "需等预录就绪、无事件写入且无预览连接": "Requires ready pre-roll, no active event and no preview clients",
   "按需追踪": "On-demand tracing",
   "EdgeScope · 已配置主动计时": "EdgeScope · Active timing configured",

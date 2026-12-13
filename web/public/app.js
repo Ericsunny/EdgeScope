@@ -326,13 +326,21 @@ function cameraDetails(c) {
   put('camState',c.state==='live'?'PID '+c.pid+T(' · 快照 ')+c.serial:label[c.state])
   const yesNo=x=>x==null?'—':x?T('是'):T('否')
   const volumes=[T('未知'),T('可写'),T('空间不足'),T('不可用')]
-  const warn=c.state==='live' && (c.volume!==1 || [c.gaps,c.stale,c.mismatch,c.failed,c.encoder,c.returns,c.errors,c.refused].some(x=>x>0))
+  const warn=c.state==='live' && (c.gate?.allowed===false || c.gate?.orphans>0 || c.volume!==1 || [c.gaps,c.stale,c.mismatch,c.failed,c.encoder,c.returns,c.errors,c.refused].some(x=>x>0))
   $('camState').classList.toggle('warning',warn)
   if(warn) $('camState').append(' · '+T('请检查存储或异常计数'))
   facts('detection',[[T('采集轮次 / 检测代次'),text(c.epoch)+' / '+text(c.generation)],[T('其他匹配拒绝'),text(c.mismatch)],
     [T('源帧 → 就绪'),ms(c.ready)],[T('就绪 → 接受'),ms(c.lag)],[T('接收 / 接受'),text(c.received)+' / '+text(c.accepted)],
     [T('超龄拒绝'),text(c.stale)],[T('阳性'),text(c.positive)],[T('主路序号缺口'),text(c.gaps)]])
-  facts('recording',[[T('预录'),c.preroll==null?'—':c.preroll?T('已就绪'):T('未就绪')],
+  const g=c.gate
+  const reasons=['交付积压','写入停滞','空间不足','预录不足','冷却中','写段器容量']
+  const state=!g||g.allowed==null?T('未知'):g.allowed?T('允许'):T('禁止')
+  facts('recording',[[T('新开段准入'),state+(g?.mismatch?' · '+T('待同步'):'')],
+    [T('监督器 / 录像器'),text(g?.wanted)+' / '+text(g?.applied)],
+    [T('禁止时长'),format(g?.seconds,1,' s')],
+    [T('未决段 / 字节'),text(g?.orphans)+' / '+text(g?.bytes)],
+    ...reasons.map((n,i)=>[T(n), (g?.blocked[i]?'● ':'')+text(g?.counters?.[i])]),
+    [T('预录'),c.preroll==null?'—':c.preroll?T('已就绪'):T('未就绪')],
     [T('RTSP 客户 / 滞后包'),text(c.clients)+' / '+text(c.lagPackets)],[T('预览跳过'),text(c.skipped)],
     [T('可用空间'),format(c.free,0,' MiB')],[T('卷状态'),volumes[c.volume]??'—'],
     [T('事件录像'),yesNo(c.recording)],[T('写线程忙'),yesNo(c.busy)],

@@ -41,9 +41,11 @@ int find_owner(const Options& opt,const Files& fs){
 
 bool valid(const Snapshot& s,int owner,uint64_t now){
     const auto& f=s.frame;
-    return owner>0 && s.owner==owner && s.recorder>0 && s.version==2 &&
-        s.length==sizeof s && s.instance && !s.closing && s.now_ns && s.now_ns<=now &&
-        now-s.now_ns<=2000000000 && f.version==2 && f.size==sizeof f &&
+    const bool layout = (s.version==2 && s.length==v2_bytes && f.size==sizeof f) ||
+        (s.version==3 && s.length==sizeof s && f.size==448 && s.blocked_since_ns<=s.now_ns);
+    return layout && owner>0 && s.owner==owner && s.recorder>0 &&
+        s.instance && !s.closing && s.now_ns && s.now_ns<=now &&
+        now-s.now_ns<=2000000000 && f.version==s.version &&
         f.instance==s.instance && f.serial && f.sent_ns && f.sent_ns<=s.now_ns &&
         f.complete_ns<=f.sent_ns && f.phase>=1 && f.phase<=4 && f.accepted<=f.received;
 }
@@ -55,13 +57,29 @@ bool receive(int fd,int owner,Snapshot& s){
         peer.pid!=owner || peer.uid!=geteuid()) return false;
     pollfd readable{fd,POLLIN,0};
     if (poll(&readable,1,150)<=0 || !(readable.revents&POLLIN)) return false;
-    return recv(fd,&s,sizeof s,MSG_TRUNC|MSG_DONTWAIT)==sizeof s && valid(s,owner,mono());
+    s={};
+    auto n=recv(fd,&s,sizeof s,MSG_TRUNC|MSG_DONTWAIT);
+    return n>0 && n==s.length && valid(s,owner,mono());
 }
 
 string encode(const Snapshot& s,uint64_t now){
     Object root,f,age;
     const auto& p=s.frame;
-    root.add("schema_version","2");
+    root.add("schema_version",std::to_string(s.version));
+    if (s.version==3) {
+        root.add("blocked_ms",std::to_string(s.blocked_since_ns?(s.now_ns-s.blocked_since_ns)/1000000:0));
+        root.add("orphans",std::to_string(s.orphans));
+        root.add("orphan_bytes",std::to_string(s.orphan_bytes));
+        root.add("orphan_oldest_s",std::to_string(s.orphan_oldest_s));
+        f.add("cooldown",s.cooldown_until_ns>s.now_ns?"1":"0");
+        f.add("throttled",std::to_string(s.throttled));
+        string counts="[";
+        for (auto n:s.open_reject) {
+            if (counts.size()>1) counts+=",";
+            counts+=std::to_string(n);
+        }
+        f.add("open_reject",counts+"]");
+    }
     root.add("instance",stamp(s.instance));
     root.add("now_ns",stamp(s.now_ns));
 #define ROOT(k) root.add(#k,std::to_string(s.k))
@@ -108,18 +126,22 @@ string collect(const Options& opt){
     const string missing="{\"unavailable\":true}";
     const int id=find_owner(opt,Files{});
     if (!id) return missing;
-    sockaddr_un addr{};
-    addr.sun_family=AF_UNIX;
-    const int n=std::snprintf(addr.sun_path+1,sizeof(addr.sun_path)-1,
-        "entrance.status.v2.%u.%d",unsigned(geteuid()),id);
-    if (n<1 || size_t(n)>=sizeof(addr.sun_path)-1) return missing;
-    const int fd=socket(AF_UNIX,SOCK_SEQPACKET|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
-    if (fd<0) return missing;
-    Snapshot s{};
-    const bool ok=!connect(fd,reinterpret_cast<sockaddr*>(&addr),offsetof(sockaddr_un,sun_path)+1+n)
-                  && receive(fd,id,s);
-    close(fd);
-    if (!ok) return missing;
-    return encode(s,mono());
+    for (int version:{3,2}) {
+        sockaddr_un addr{};
+        addr.sun_family=AF_UNIX;
+        const int n=std::snprintf(addr.sun_path+1,sizeof(addr.sun_path)-1,
+            "entrance.status.v%d.%u.%d",version,unsigned(geteuid()),id);
+        if (n<1 || size_t(n)>=sizeof(addr.sun_path)-1) return missing;
+        const int fd=socket(AF_UNIX,SOCK_SEQPACKET|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
+        if (fd<0) return missing;
+        Snapshot s{};
+        const int rc=connect(fd,reinterpret_cast<sockaddr*>(&addr),offsetof(sockaddr_un,sun_path)+1+n);
+        const int error=errno;
+        const bool ok=!rc && receive(fd,id,s) && s.version==unsigned(version);
+        close(fd);
+        if (ok) return encode(s,mono());
+        if (!rc || (error!=ECONNREFUSED && error!=ENOENT)) break;
+    }
+    return missing;
 }
 } // namespace edge::camera

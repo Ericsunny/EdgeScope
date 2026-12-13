@@ -25,8 +25,12 @@ struct Snapshot {
     uint64_t instance,now_ns,pending,pending_bytes,oldest_s,conflicts;
     uint32_t queued,peak,delivered,errors,retries,closing,admission,scanning;
     Frame frame;
+    // v3 only, contiguous with the v2 frame.
+    uint64_t open_reject[6], cooldown_until_ns, throttled;
+    uint64_t blocked_since_ns, orphans, orphan_bytes, orphan_oldest_s;
 };
-static_assert(sizeof(Snapshot)==480 && offsetof(Snapshot,frame)==96 &&
+constexpr size_t v2_bytes=offsetof(Snapshot,open_reject);
+static_assert(v2_bytes==480 && sizeof(Snapshot)==576 && offsetof(Snapshot,frame)==96 &&
               offsetof(Frame,result_source_ns)==368,"unsupported camera layout");
 
 int find_owner(const Options&,const Files&);
