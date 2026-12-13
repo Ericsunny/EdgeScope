@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "system.hpp"
+#include "rockchip.hpp"
 #include <filesystem>
 #include <unistd.h>
 #include <cassert>
@@ -77,8 +78,42 @@ static void linux_metrics() {
     std::cout<<"PASS selectors, sparse cores, rates, PID reuse, counter reset and target exit\n";
 }
 
+static void hardware_metrics() {
+    Fixture f;
+    assert(Rockchip({f.root}).collect(10)=="null");
+    f.put("/proc/device-tree/compatible",string("rockchip,rk3588-evb")+char(0)+"rockchip,rk3588");
+    f.put("/sys/kernel/debug/rknpu/load","NPU load: Core0: 0%, Core1: 56%, Core2: 101%,");
+    f.put("/sys/class/devfreq/another.npu/cur_freq","1000000000");
+    f.put("/sys/class/devfreq/another.npu/load","100@1000000000Hz");
+    auto isp=[&](int n) {
+        f.put("/proc/rkisp-vir2","Output  rkisp_mainpath Format:NV12 Size:640x480 (frame:"+
+                std::to_string(n)+" rate:33ms delay:1ms frameloss:0)\n");
+    };
+    isp(5);
+    Rockchip chip({f.root});
+    auto a=chip.collect(1000);
+    for (string pair:{"\"soc\":\"rk3588\"","\"mhz\":1000","\"pct\":0","\"pct\":56",
+                      "\"rga_pct\":null","\"fps\":null"})
+        assert(a.find(pair)!=string::npos);
+    assert(a.find("Core2")==string::npos);
+    f.put("/sys/kernel/debug/rknpu/load","NPU load: 43%");
+    f.put("/proc/rkrga/load","load = 12%");
+    isp(35);
+    auto b=chip.collect(2000);
+    for (string pair:{"\"pct\":43","\"rga_pct\":12","\"fps\":30"})
+        assert(b.find(pair)!=string::npos);
+    f.put("/sys/kernel/debug/rknpu/load","NPU load: 30@600000000Hz");
+    f.put("/proc/rkrga/load","not a percentage");
+    isp(1);
+    auto c=chip.collect(3000);
+    for (string pair:{"\"npu\":[]","\"rga_pct\":null","\"fps\":null"})
+        assert(c.find(pair)!=string::npos);
+    std::cout<<"PASS generic Linux fallback, multi-core NPU fixture, unknown loads, ISP resets\n";
+}
+
 int main() {
     linux_metrics();
+    hardware_metrics();
     assert(quote("q\"\\\n") == "\"q\\\"\\\\\\u000a\"");
     assert(number({}) == "null");
     assert(number(0) == "0");

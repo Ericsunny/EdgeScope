@@ -10,3 +10,16 @@
 - target.items 逐项包含 process 和 threads。CPU 以一核 100% 计算，多线程进程可超过 100%。RSS 仅在进程级提供，多个进程的共享页可能重复。minor_faults_s、major_faults_s 是每秒缺页次数。
 - 进程和线程使用路径及 /proc/PID/stat 的 starttime 标识，防止 PID 复用时跨实例差分。线程 running_ms_s 与 runnable_wait_ms_s 来自 schedstat 前两列，分别代表每秒实际运行和可运行队列等待的毫秒数。后者不包含设备阻塞，内核可能未启用等待统计，单个零值不能证明没有延迟。
 - 首次读数、计数倒退、时差非正或节点缺失返回 null 或空列表。进程名以原始字节转义，不读取命令行和环境变量。
+
+## Rockchip
+
+rockchip 为 null 时使用通用 Linux 视图。启动时从设备树 compatible 判断平台，每次采样重新枚举 devfreq 和 ISP，不要求固定总线地址。
+
+| 字段 | 数据来源与限制 |
+| --- | --- |
+| clocks | /sys/class/devfreq 下的设备名与 cur_freq，Hz 转 MHz。DMC、RKVENC、RKVDEC 等只报时钟。GPU 使用明确的 device/utilisation。 |
+| npu | /sys/kernel/debug/rknpu/load 提供的单个或分核心百分数。仅接收 0 到 100，未知格式留空。不能用 devfreq/load 直接替代。 |
+| rga_pct、rga_driver | 仅读取可用的 rkrga/load 明确百分数和 driver_version。没有百分数时不推算利用率。 |
+| isp | /proc/rkisp 或 rkisp-virN 文本中 mainpath、selfpath 输出计数、分辨率与累计 frameloss。按节点和通路区分。首样本、分辨率或格式变化、序号或丢帧计数下降时不显示差分帧率。 |
+
+ISP 输出属于驱动层。不能由此推算主程序完成帧率、推理速度或视频实际解码帧率。驱动缺失节点、权限不足和格式异常时不自行提升权限。

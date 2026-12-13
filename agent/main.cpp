@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "system.hpp"
+#include "rockchip.hpp"
 #include <chrono>
 #include <csignal>
 #include <cstring>
@@ -57,6 +58,7 @@ int run(const Options& opt) {
     host.add("arch", quote(info.machine));
     host.add("kernel", quote(info.release));
     System system(opt);
+    Rockchip chip;
     auto deadline = steady_clock::now();
     for (uint64_t seq = 1; !stopping; ++seq) {
         auto now = steady_clock::now();
@@ -67,6 +69,7 @@ int run(const Options& opt) {
         sample.add("mono_ms", std::to_string(ms));
         sample.add("host", host.str());
         sample.add("linux", system.collect(ms));
+        sample.add("rockchip", chip.collect(ms));
         std::cout << sample.str() << '\n' << std::flush;
         if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
         deadline += milliseconds(opt.interval);
