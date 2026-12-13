@@ -36,3 +36,9 @@ Load examples/frames.csv in Offline analysis or run `node tools/report.mjs examp
 Offline analysis highlights intervals above a threshold for the selected input. `node tools/report.mjs --watch 40 8 8 < examples/frames.csv` reads a frame stream, emitting NDJSON with eight frames of context on each side where available. Overlaps merge, 1,024 frames cap a burst and boundaries are flagged. The sample triggers on 2805. This needs a supplied CSV stream. The current recorder flushes its file on exit.
 
 离线页可跳到所选输入的异常窗口。示例命令从标准输入读取逐帧记录，按 40 ms 阈值保留前后各 8 帧。已验证 2805 触发、重叠合并、末尾不足、断点和 1024 帧上限。当前录像器退出才刷逐帧文件，未启用实机常驻抓取。
+
+## P16 · Count per-thread user cycles and instructions
+
+`build/edgescope-trace --tid 1234 --pmu-ms 850` measures your chosen test thread (100–60000 ms). `--pid` selects its initial threads. Grouped user cycles and instructions scale by enabled/running time. IPC is null for zero cycles. Denial, task change, unavailable or unscheduled groups fail without fabricated counts. VM refused access. A private RK3568 collector produced 10,088,407 cycles and 4,573,389 instructions (IPC 0.4533). No camera task was targeted. No call stacks or cache claims.
+
+上述命令测指定测试线程，进程模式只看初始线程。用户态周期和指令同组计数，按启用时间与实际运行时间的比值缩放，周期为零不报 IPC。虚拟机拒绝访问，未放宽权限。RK3568 独立低优先级采集器测得 10088407 周期、4573389 指令，IPC 0.4533。无相机进程挂载，不含函数栈或缓存命中率。

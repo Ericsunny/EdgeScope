@@ -3,7 +3,7 @@ BUILD ?= build
 CPPFLAGS += -Iagent
 CXXFLAGS ?= -O2
 FLAGS = -std=c++17 -Wall -Wextra -Wpedantic
-HEADERS = $(wildcard agent/*.hpp)
+HEADERS = $(wildcard agent/*.hpp trace/*.hpp)
 CORE = $(filter-out agent/main.cpp,$(wildcard agent/*.cpp))
 
 .PHONY: all test

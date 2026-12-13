@@ -220,7 +220,17 @@ static void diagnostics_test() {
     close(a);close(b);close(peer);close(listener);
 }
 
+#include "../trace/pmu.hpp"
 int main() {
+    edge::GroupCount pmu{2,200,100,1200,600};
+    assert(pmu.usable() && pmu.scaled(pmu.cycles)==2400);
+    assert(pmu.report().find("\"ipc\":0.5")!=std::string::npos);
+    pmu.cycles=0;
+    assert(pmu.report().find("\"ipc\":null")!=std::string::npos);
+    pmu.running=0;
+    assert(!pmu.usable());
+    pmu.running=201;
+    assert(!pmu.usable());
     diagnostics_test();
     {
         Fixture fx;

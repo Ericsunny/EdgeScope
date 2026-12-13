@@ -36,3 +36,15 @@ test('only the fixture is traced, or perf access is explicitly refused',
       await exit
     }
 })
+
+test('PMU uses a private target and either counts or fails without zero samples',
+  {skip:process.platform!=='linux'},()=>{
+    const r=spawnSync('build/edgescope-trace',['--tid',String(process.pid),'--pmu-ms','100'],{encoding:'utf8'})
+    if(r.status===2){
+      assert.match(r.stderr,/PMU/)
+      assert.equal(r.stdout,'')
+    }else{
+      assert.equal(r.status,0)
+      assert.equal(JSON.parse(r.stdout).tid,process.pid)
+    }
+  })

@@ -1,5 +1,6 @@
 // A per-task perf ring owns the subscription. No global tracefs configuration.
 #include "system.hpp"
+#include "pmu.hpp"
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -54,6 +55,66 @@ std::vector<Identity> select_tasks(const string& type, int id) {
     }
     if (tasks.empty() || tasks.size()>64) throw std::runtime_error("expected 1..64 target threads");
     return tasks;
+}
+
+struct Counters {
+    Identity task;
+    int leader=-1, member=-1;
+    explicit Counters(Identity id):task(std::move(id)) {}
+    Counters(const Counters&)=delete;
+    ~Counters(){
+        if(member>=0) close(member);
+        if(leader>=0) close(leader);
+    }
+    int attach(uint64_t config) const {
+        perf_event_attr a{};
+        a.size=sizeof a;
+        a.type=PERF_TYPE_HARDWARE;
+        a.config=config;
+        a.exclude_kernel=a.exclude_hv=1;
+        a.disabled=leader<0;
+        a.read_format=PERF_FORMAT_GROUP|PERF_FORMAT_TOTAL_TIME_ENABLED|PERF_FORMAT_TOTAL_TIME_RUNNING;
+        auto fd=syscall(SYS_perf_event_open,&a,task.tid,-1,leader,PERF_FLAG_FD_CLOEXEC);
+        if(fd<0) error("PMU unavailable");
+        return int(fd);
+    }
+    void setup(){
+        leader=attach(PERF_COUNT_HW_CPU_CYCLES);
+        member=attach(PERF_COUNT_HW_INSTRUCTIONS);
+        if(!task.current()) throw std::runtime_error("PMU task changed");
+    }
+    void toggle(bool on){
+        if(ioctl(leader,on?PERF_EVENT_IOC_ENABLE:PERF_EVENT_IOC_DISABLE,PERF_IOC_FLAG_GROUP))
+            error("PMU group control");
+    }
+    string result(){
+        GroupCount g{};
+        if(!task.current() || read(leader,&g,sizeof g)!=ssize_t(sizeof g))
+            throw std::runtime_error("PMU target exited or short group read");
+        Object row;
+        row.add("schema",quote("edgescope/pmu/1"));
+        row.add("pid",std::to_string(task.pid));
+        row.add("tid",std::to_string(task.tid));
+        row.add("start_ticks",quote(std::to_string(task.start)));
+        row.add("user",g.report());
+        return row.str();
+    }
+};
+
+int pmu(const string& type,int id,int ms){
+    std::vector<std::unique_ptr<Counters>> groups;
+    for(auto& task:select_tasks(type,id)){
+        groups.push_back(std::make_unique<Counters>(task));
+        groups.back()->setup();
+    }
+    for(auto& group:groups) group->toggle(true);
+    if(poll(nullptr,0,ms)<0 && errno!=EINTR)error("PMU wait");
+    for(auto& group:groups) group->toggle(false);
+    if(halted) return 1;
+    string result;
+    for(auto& group:groups) result+=group->result()+"\n";
+    std::cout<<result;
+    return std::cout?0:1;
 }
 
 struct Event {
@@ -189,9 +250,10 @@ int main(int argc,char** argv) {
     std::signal(SIGTERM,stop);
     try {
         if (argc!=5 || (string(argv[1])!="--pid" && string(argv[1])!="--tid") ||
-            string(argv[3])!="--trace-ms")
-            throw std::invalid_argument("usage: edgescope-trace --pid PID|--tid TID --trace-ms 100..60000");
-        return trace(argv[1],parse_int(argv[2],1,2147483647),parse_int(argv[4],100,60000));
+            (string(argv[3])!="--trace-ms" && string(argv[3])!="--pmu-ms"))
+            throw std::invalid_argument("usage: edgescope-trace --pid PID|--tid TID --trace-ms|--pmu-ms 100..60000");
+        const auto action=string(argv[3])=="--pmu-ms"?pmu:trace;
+        return action(argv[1],parse_int(argv[2],1,2147483647),parse_int(argv[4],100,60000));
     } catch (const std::exception& e) {
         std::cerr<<"edgescope-trace: "<<e.what()<<"\n";
         return 2;
