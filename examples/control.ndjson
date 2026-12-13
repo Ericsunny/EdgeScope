@@ -1,0 +1,5 @@
+{"schema":"edgescope/event/1","session":"trial-1","source":"blind","clock":"monotonic","seq":1,"mono_ns":"1000000","name":"light","type":"gauge","value":8,"unit":"lux"}
+{"schema":"edgescope/event/1","session":"trial-1","source":"blind","clock":"monotonic","seq":2,"mono_ns":"2000000","name":"manual","id":"command-1","type":"event"}
+{"schema":"edgescope/event/1","session":"trial-1","source":"blind","clock":"monotonic","seq":3,"mono_ns":"3000000","name":"moves","type":"counter","value":1,"unit":"count"}
+{"schema":"edgescope/event/1","session":"trial-1","source":"blind","clock":"monotonic","seq":4,"mono_ns":"4000000","name":"light","type":"gauge","value":12,"unit":"lux"}
+{"schema":"edgescope/event-end/1","source":"blind","session":"trial-1","count":4,"lost":0}

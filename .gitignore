@@ -4,5 +4,6 @@
 *.tar
 *.zip
 *.ndjson
+!/examples/control.ndjson
 node_modules/
 .DS_Store
