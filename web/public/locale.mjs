@@ -70,6 +70,7 @@ const translations={
   "禁止": "Blocked",
   "拒绝原因与次数": "Rejections by reason",
   "需等预录就绪、无事件写入且无预览连接": "Requires ready pre-roll, no active event and no preview clients",
+  "缺少预览连接列表，请检查 cameraDetail 配置和读取权限": "Preview client list unavailable. Check cameraDetail and read permissions.",
   "按需追踪": "On-demand tracing",
   "EdgeScope · 已配置主动计时": "EdgeScope · Active timing configured",
   "写盘与预览": "Writer and preview",

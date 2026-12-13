@@ -16,6 +16,8 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。常规采集在目标机�
 
 保留 GPU 频率。部分驱动每次读取 GPU 利用率约阻塞 100 ms，因此默认不读该项。使用 P0 或后续采集器时可加 `--gpu-busy`，或在网关设备配置中设置 `"gpuBusy": true`。未测利用率返回 null。
 
+P1 按需读取录像进程描述符。原生相机采样加 `--camera-detail` 可查看空闲详情。P2 每 5 秒刷新设备名，网关和采集器均升级后可用 `"compact": true` 减少重复传输。详见[采样指南](docs/guide.md#discovery-and-compact-streams--设备发现和紧凑传输)。
+
 ![在通用 Linux 虚拟机上用 EdgeScope 查看网络发送速率](docs/linux.png)
 
 ## 快速开始

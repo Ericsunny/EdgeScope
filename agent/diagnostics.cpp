@@ -172,7 +172,11 @@ string collect(int recorder,int owner) {
     if (!start) return "null";
     const string a="/memfd:rkcam-preview-v1 (deleted)",b="/memfd:rkcam-evw-v1 (deleted)";
     string clients="null",write="null";
-    for (const auto& fd:Files{}.list(proc+"/fd")) {
+    // A partial walk cannot establish which memfd was the producer's.
+    bool clipped=false;
+    auto names=Files{}.list(proc+"/fd",&clipped,512);
+    if (clipped) return "null";
+    for (const auto& fd:names) {
         if (!digits(fd)) continue;
         auto path=proc+"/fd/"+fd;
         auto name=link(path);

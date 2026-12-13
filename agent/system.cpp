@@ -108,11 +108,13 @@ string System::memory() {
 
 string System::thermals() {
     Array zones;
-    for (auto& name : files.list("/sys/class/thermal")) {
+    for (const auto& name : thermal_nodes.get(files,"/sys/class/thermal",last_ms,"thermal_zone")) {
         if (name.compare(0,12,"thermal_zone") || !digits(name.substr(12))) continue;
         string base = "/sys/class/thermal/"+name+"/";
         Object item;
-        item.add("name",quote(trim(files.read(base+"type"))));
+        auto label=trim(files.read(base+"type"));
+        if (label.empty()) continue;
+        item.add("name",quote(label));
         item.add("celsius",number(scalar(files.read(base+"temp"),.001)));
         zones.add(item.str());
     }
@@ -121,7 +123,7 @@ string System::thermals() {
 
 string System::disks() {
     Array disks;
-    auto whole = files.list("/sys/block");
+    const auto& whole=block.get(files,"/sys/block",last_ms);
     std::istringstream input(files.read("/proc/diskstats"));
     string line;
     while (std::getline(input,line)) {
@@ -199,7 +201,7 @@ string System::processes() {
     std::vector<string> candidates;
     bool truncated = false;
     if (type == "pid") candidates.push_back(arg);
-    if (type == "name") candidates = files.list("/proc");
+    if (type == "name") candidates = files.list("/proc",&truncated);
     if (type == "tid") {
         std::istringstream input(files.read("/proc/"+arg+"/status"));
         string row;
@@ -208,9 +210,13 @@ string System::processes() {
     }
     if (type == "unit") {
         for (auto parent : {"/sys/fs/cgroup/system.slice/", "/sys/fs/cgroup/systemd/system.slice/"}) {
-            std::istringstream input(files.read(parent+arg+"/cgroup.procs"));
+            std::istringstream input(files.read(parent+arg+"/cgroup.procs",65536,&truncated));
             string pid;
-            while (input >> pid) candidates.push_back(pid);
+            while (input >> pid) {
+                if (candidates.size()>=4096) { truncated=true; break; }
+                candidates.push_back(pid);
+            }
+            if (truncated) break;
             if (!candidates.empty()) break;
         }
     }
@@ -222,7 +228,8 @@ string System::processes() {
         Task p;
         if (!task_stat(files.read(path+"/stat"),p) || (type=="name" && p.name!=arg)) continue;
         if (count >= 32) { truncated = true; break; }
-        auto tids = type == "tid" ? std::vector<string>{arg} : files.list(path+"/task");
+        auto tids = type == "tid" ? std::vector<string>{arg} :
+            files.list(path+"/task",&truncated,256-threads);
         Array children;
         bool found = false;
         for (auto& id : tids) {
@@ -258,6 +265,7 @@ string System::collect(int64_t now_ms) {
     system.add("memory",memory());
     system.add("thermal",thermals());
     system.add("disks",disks());
+    if (thermal_nodes.clipped || block.clipped) system.add("topology_truncated","true");
     system.add("network",interfaces());
     system.add("target",processes());
     previous = std::move(current);

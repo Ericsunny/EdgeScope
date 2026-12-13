@@ -27,7 +27,10 @@ int find_owner(const Options& opt,const Files& fs){
     if (opt.selector=="pid") return parse_int(opt.target,1,2147483647);
     if (opt.selector!="unit") return 0;
     for (const char* root:{"/sys/fs/cgroup/system.slice/","/sys/fs/cgroup/systemd/system.slice/"}){
-        std::istringstream group(fs.read(root+opt.target+"/cgroup.procs"));
+        bool clipped=false;
+        std::istringstream group(fs.read(root+opt.target+"/cgroup.procs",65536,&clipped));
+        if (clipped) return 0;
+        unsigned inspected=0;
         int id=0,found=0;
         // A scanner fork inherits the supervisor comm until exit. Only
         // disambiguate a direct child. Socket peer and instance checks still apply.
@@ -43,6 +46,7 @@ int find_owner(const Options& opt,const Files& fs){
             return 0;
         };
         while (group>>id) {
+            if (++inspected>4096) return 0;
             if (id<1 || trim(fs.read("/proc/"+std::to_string(id)+"/comm"))!="camera_service") continue;
             if (found && id!=found) {
                 if (parent(id)==found) continue;

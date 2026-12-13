@@ -42,6 +42,8 @@
 
 ### 加速器计时
 
+P1 及后续版本中，按相机单元定位计时进程需要在设备配置中设置 `"cameraDetail": true`，与 `timing` 同级。示例已设置。缺少客户端列表时禁止启动计时。日常低开销监控可同时省略 `timing` 和 `cameraDetail`，保留按需诊断。旧采集器默认已有详情，请去掉 `cameraDetail`，避免传入旧程序无法识别的参数。[设备发现和紧凑传输](../docs/guide.md#discovery-and-compact-streams--设备发现和紧凑传输)
+
 配置 `timing` 后可手动启动计时。每次会话临时增加一个计时进程和一条 SSH 连接。需要 tracefs 访问权限和匹配的函数符号。网关不会自动提权。[探针范围与清理](../docs/migration.md#p11)
 
 | timing 内的选择器 | 行为 |

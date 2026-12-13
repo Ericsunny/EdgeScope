@@ -26,6 +26,8 @@ For the tested camera topology, copy [camera.example.json](../web/camera.example
 
 ### Accelerator timing
 
+With P1 and later, a camera worker timing profile needs `"cameraDetail": true` alongside `timing`, as in the example. Timing is blocked if the client list is missing. For routine lightweight monitoring omit both fields to retain on-demand diagnostics. Older agents already collect details. Remove `cameraDetail` for them to avoid passing an unsupported switch.
+
 The `timing` object enables a manual control. A session adds a short-lived timing process and SSH connection. Tracing requires tracefs access and compatible symbols. The gateway never elevates privileges. [Probe scope and cleanup](migration.md#p11)
 
 | Selector inside timing | Behavior |
@@ -81,3 +83,20 @@ The native reader tries v4, v3 and then v2. Admission may remain unknown on olde
 With P1 and later, the 1 Hz core status, pre-roll, result age and available storage evidence stay live. Descriptor inspection runs when clients, events, queued bytes, writer activity or pressure require it, and once on observed event counter changes in the same recorder instance. Idle diagnostics are null. No previous detail is copied forward. Use `--camera --camera-detail` with a unit or supervisor PID, or set `"cameraDetail": true` on a native gateway profile, for persistent detail including idle periods. This may add descriptor and TCP table work. Keep this field absent for older agents.
 
 从 P1 开始，核心状态、预录、结果年龄和可用存储证据保持 1 Hz。仅在有客户端、事件、排队数据、写入活动或压力时遍历描述符。同一录像实例的开段、封段、失败或拒绝计数变化也触发一次检查。空闲详情为 null，不复用旧值。需要持续查看时，指定服务或监督器 PID 后使用 `--camera --camera-detail`，也可在原生网关配置中设置 `"cameraDetail": true`，代价是额外的描述符和 TCP 表访问。旧采集器省略该配置。
+
+## Discovery and compact streams / 设备发现和紧凑传输
+
+P2 caches device names for thermal zones, disks, devfreq and ISP nodes. Discovery runs on the first sample and again on the first sample at least five seconds after the last refresh. New devices may appear one refresh later. Measurements are read each time, so a missing reading is never filled with the previous value. Process membership, threads and recorder descriptors are not cached.
+
+P2 只缓存温区、磁盘、devfreq 与 ISP 的节点名。首次采样时发现设备，此后间隔达到 5 秒的第一条样本重新扫描。新设备可能延迟一个刷新周期显示。每次采样仍读取实时值，读不到时不填上次数据。进程归属、线程和录像进程描述符均不缓存。
+
+| Scope / 范围 | Limit and behaviour / 上限和行为 |
+|---|---|
+| [Common reader](../agent/files.hpp) / 公共读取器 | 256 KiB by default per file, oversized input discarded. Up to 4,096 non-hidden entries per directory and 256 cached names per device directory. / 默认单文件上限 256 KiB，超限整份丢弃。目录最多枚举 4,096 个非隐藏项，每个设备目录最多缓存 256 个名字。 |
+| [Process target](../agent/system.cpp) / 进程目标 | Unit membership 64 KiB and 4,096 candidates. Output up to 32 processes and 256 threads. Check `linux.target.truncated`. / 服务成员表上限 64 KiB、4,096 个候选，最多输出 32 个进程、256 个线程。截断时查看该标志。 |
+| [Camera](../agent/camera.cpp) / 相机 | An oversized unit cannot identify the owner. More than 512 recorder descriptors makes [detail](../agent/diagnostics.cpp) unavailable. / 成员表超限时拒绝认定相机监督器。录像进程描述符超过 512 个时详情返回未知。 |
+| Device lists / 设备列表 | `linux.topology_truncated` or `rockchip.topology_truncated` appears only on clipping. / 仅在设备枚举截断时输出对应标志。 |
+
+For P2 agents and gateways, opt in with `"compact": true` on a device profile. The resulting `--pipe --compact` session sends the full `host` in the first record and `"host_ref": 1` afterwards. The [relay](../web/relay.mjs) restores the object before forwarding a sample. A reference without a host in the same session is invalid. A reconnect starts from a full record. Normal NDJSON stays self-contained. Leave the option unset for old agents and independent line readers.
+
+网关和采集器均为 P2 或后续版本时，可在设备配置中设置 `"compact": true`。网关启动 `--pipe --compact`，首条发送完整主机信息，后续用 `"host_ref": 1` 引用。网关转发前还原对象。当前会话没有主机信息时拒绝引用，重连后重新发送完整首条。默认 NDJSON 每行自足。旧采集器或需要独立解析每行时请省略该选项。

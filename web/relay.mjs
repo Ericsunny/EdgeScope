@@ -26,6 +26,8 @@ export function profiles(config) {
     if (typeof binary !== 'string' || !safePath.test(binary) || binary.includes('..'))
       throw Error('Expected absolute Linux path to collector')
     const args = ['--pipe']
+    if (d.compact!==undefined && typeof d.compact!=='boolean') throw Error('Invalid compact')
+    if (d.compact) args.push('--compact')
     if (d.gpuBusy!==undefined && typeof d.gpuBusy!=='boolean') throw Error('Invalid gpuBusy')
     if (d.gpuBusy) args.push('--gpu-busy')
     if (d.target !== undefined) {
@@ -75,7 +77,7 @@ export function profiles(config) {
       const cmd=[path,...target,'--seconds','60','--pipe']
       timing=local?cmd:[...run.slice(0,-1),['exec','nice','-n','10',...cmd].join(' ')]
     }
-    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing,cameraWorker})
+    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing,cameraWorker,compact:d.compact===true})
   }
   return devices
 }
@@ -292,8 +294,15 @@ export class Relay {
   }
   sample(line,session) {
     const packet=JSON.parse(line)
-    const p=point(packet,Date.now(),session)
     const last=this.history.at(-1)
+    if (packet?.host_ref!==undefined) {
+      if (!this.profile.compact || packet.host_ref!==1 || packet.host!==undefined ||
+          packet.seq<=1 || last?.session!==session || !this.latest?.host)
+        throw Error('Invalid host reference')
+      packet.host=this.latest.host
+      delete packet.host_ref
+    }
+    const p=point(packet,Date.now(),session)
     if (last?.session===session && (p.seq<=last.seq || p.mono<=last.mono))
       throw Error('Non-monotonic input')
     if (this.camera) {

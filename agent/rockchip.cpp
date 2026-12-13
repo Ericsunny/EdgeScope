@@ -108,9 +108,9 @@ string Rockchip::platform() const {
     return platform.str();
 }
 
-string Rockchip::clocks(bool gpu_busy) const {
+string Rockchip::clocks(int64_t ms,bool gpu_busy) {
     Array result;
-    for (auto& device : files.list("/sys/class/devfreq")) {
+    for (const auto& device : devfreq.get(files,"/sys/class/devfreq",ms)) {
         auto pos=device.rfind('.');
         string kind=pos==string::npos ? device : device.substr(pos+1);
         if (kind!="npu" && kind!="gpu" && kind!="dmc" && kind!="rkvenc" &&
@@ -135,7 +135,7 @@ string Rockchip::clocks(bool gpu_busy) const {
 string Rockchip::paths(int64_t ms) {
     Array result;
     std::map<string, Frame> next;
-    for (auto& file : files.list("/proc")) {
+    for (const auto& file : isp_nodes.get(files,"/proc",ms,"rkisp")) {
         if (file!="rkisp" && !(starts(file,"rkisp-vir") && digits(file.substr(9)))) continue;
         std::istringstream data(files.read("/proc/"+file));
         string line;
@@ -173,7 +173,8 @@ string Rockchip::collect(int64_t ms,bool gpu_busy) {
     if (soc.empty()) return "null";
     Object chip;
     chip.add("soc",quote(soc));
-    auto freq=clocks(gpu_busy), load=npu(files.read("/sys/kernel/debug/rknpu/load")), isp=paths(ms);
+    auto freq=clocks(ms,gpu_busy), load=npu(files.read("/sys/kernel/debug/rknpu/load")), isp=paths(ms);
+    if (devfreq.clipped || isp_nodes.clipped) chip.add("topology_truncated","true");
     auto busy=rga(files);
     chip.add("clocks",freq);
     chip.add("npu",load);

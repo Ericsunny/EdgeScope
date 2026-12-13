@@ -76,7 +76,7 @@ string bsp(const Files& f) {
         string base=i2c?"/sys/bus/i2c/devices":"/sys/class/video4linux";
         Array items;
         size_t n=0;
-        for (auto& id:f.list(base)) {
+        for (auto& id:f.list(base,&clipped)) {
             if (i2c && !client(id)) continue;
             if (++n>64) {clipped=true;break;}
             string path=base+"/"+id+"/";
@@ -97,7 +97,7 @@ string bsp(const Files& f) {
         }
         report.add(i2c?"i2c":"video",access((f.root+base).c_str(),R_OK|X_OK)?"null":items.str());
     }
-    report.add("camera_irqs",irqs(f.read("/proc/interrupts"),clipped));
+    report.add("camera_irqs",irqs(f.read("/proc/interrupts",256*1024,&clipped),clipped));
     report.add("truncated",clipped?"true":"false");
     return report.str();
 }

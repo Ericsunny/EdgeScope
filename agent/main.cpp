@@ -25,6 +25,7 @@ void usage() {
               << "  --camera-detail           inspect recorder descriptors even while idle\n"
               << "  --gpu-busy                read potentially blocking GPU utilisation\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
+              << "  --compact                 send host metadata once per gateway stream\n"
               << "  --pipe                    exit when stdin closes\n"
               << "  --pid PID | --tid TID | --name COMM | --unit NAME.service\n";
 }
@@ -38,6 +39,7 @@ Options parse(int argc, char** argv) {
         if (arg == "--bsp") { opt.bsp=true; continue; }
         if (arg == "--gpu-busy") { opt.gpu_busy=true; continue; }
         if (arg == "--pipe") { opt.pipe = true; continue; }
+        if (arg == "--compact") { opt.compact=true; continue; }
         if (++i == argc) throw std::invalid_argument("missing option value");
         string value = argv[i];
         if (arg == "--count") opt.count = parse_int(value, 1, 10000000);
@@ -46,6 +48,7 @@ Options parse(int argc, char** argv) {
             set_target(opt, arg.substr(2), value);
         else throw std::invalid_argument("unknown option");
     }
+    if (opt.compact && !opt.pipe) throw std::invalid_argument("--compact requires --pipe");
     if (opt.camera_detail && !opt.camera)
         throw std::invalid_argument("--camera-detail requires --camera");
     if (opt.camera && opt.selector!="pid" && opt.selector!="unit")
@@ -83,7 +86,9 @@ int run(const Options& opt) {
         sample.add("schema", quote("edgescope/1"));
         sample.add("seq", std::to_string(seq));
         sample.add("mono_ms", std::to_string(ms));
-        sample.add("host", host.str());
+        // Only the negotiated pipe transport may omit this immutable object.
+        if (!opt.compact || seq==1) sample.add("host", host.str());
+        else sample.add("host_ref","1");
         sample.add("linux", system.collect(ms));
         sample.add("rockchip", chip.collect(ms,opt.gpu_busy));
         if (opt.bsp) sample.add("bsp",bsp({}));

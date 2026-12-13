@@ -16,6 +16,7 @@ class System {
     using Counters = std::map<string, uint64_t>;
     Options opt;
     Files files;
+    DeviceDirectory thermal_nodes,block;
     Counters previous, current;
     int64_t last_ms = -1;
     double dt = 0;

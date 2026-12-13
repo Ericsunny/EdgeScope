@@ -33,6 +33,26 @@ function sample(seq=1) {
     linux:{cpu_pct:seq===1?null:12,memory:{MemTotal_kib:1000,MemAvailable_kib:250},
       cores:[],thermal:[],disks:[],network:[],target:{items:[]}},rockchip:null}
 }
+test('compact host is scoped to one feed and restored before forwarding',()=>{
+  assert.throws(()=>make({...device,compact:'yes'}),/compact/)
+  const p=make({...device,compact:true}).get('test')
+  assert.match(p.run.at(-1),/--pipe --compact/)
+  const r=new Relay(p)
+  const compact=seq=>JSON.stringify({...sample(seq),host:undefined,host_ref:1})
+  assert.throws(()=>r.sample(compact(2),'one'),/reference/)
+  r.sample(JSON.stringify(sample()),'one')
+  r.sample(compact(2),'one')
+  assert.deepEqual(r.latest.host,sample().host)
+  assert.ok(!('host_ref' in r.latest))
+  assert.throws(()=>r.sample(compact(3),'reconnected'),/reference/)
+  assert.throws(()=>r.sample(JSON.stringify({...sample(3),host_ref:1}),'one'),/reference/)
+  const full=new Relay(profile)
+  full.sample(JSON.stringify(sample()),'one')
+  assert.throws(()=>full.sample(compact(2),'one'),/reference/)
+  r.stop()
+  assert.throws(()=>r.sample(compact(3),'one'),/reference/)
+})
+
 function child(){
   const p=Object.assign(new EventEmitter(),{exitCode:null,kill(){p.exitCode=0}})
   for (const k of ['stdin','stdout','stderr']) p[k]=new PassThrough()
@@ -42,6 +62,30 @@ function child(){
 function client(){
   return Object.assign(new EventEmitter(),{frames:[],writableLength:0,write(s){this.frames.push(s)}})
 }
+
+test('a stalled compact subscriber cannot block a second viewer or start another reader',()=>{
+  const p=make({...device,compact:true}).get('test')
+  const started=[]
+  const r=new Relay(p,()=>{const c=child();started.push(c);return c})
+  const slow=client(),normal=client()
+  slow.destroy=()=>slow.emit('close')
+  try {
+    r.join(slow)
+    r.join(normal)
+    const send=s=>started[0].stdout.write(JSON.stringify(s)+'\n')
+    send(sample())
+    slow.writableLength=512*1024+1
+    const previous=slow.frames.length
+    send({...sample(2),host:undefined,host_ref:1})
+    assert.equal(started.length,1)
+    assert.equal(r.clients.size,1)
+    assert.equal(slow.frames.length,previous)
+    assert.equal(r.state,'live')
+    assert.match(normal.frames.at(-1),/"host":/)
+    assert.doesNotMatch(normal.frames.at(-1),/host_ref/)
+    assert.equal(r.history.at(-1).seq,2)
+  } finally { r.stop() }
+})
 
 test('profiles are fixed local selections, with safe remote command arguments',()=>{
   const selected = make({...device,target:{unit:'demo.service'}}).get('test')
@@ -190,7 +234,7 @@ test('the documented native example names one camera unit and exposes both label
   assert.equal(d.camera,undefined)
   assert.ok(d.label && d.labelEn)
   assert.equal(config.redirectS22,true)
-  assert.match(d.run.at(-1),/--unit example\.service --camera$/)
+  assert.match(d.run.at(-1),/--unit example\.service --camera --camera-detail$/)
   assert.match(d.timing.at(-1),/--camera-unit example\.service --seconds 60 --pipe$/)
 })
 
@@ -234,13 +278,16 @@ test('camera timing finds a fresh worker and stops when a viewer connects',()=>{
   }
   try{
     r.join(client())
-    report(1,null)
+    report(1,undefined)
     assert.equal(r.startTiming(),false)
-    report(2,[],1)
+    assert.equal(children.length,1)
+    report(2,null)
     assert.equal(r.startTiming(),false)
-    report(3,[])
+    report(3,[],1)
+    assert.equal(r.startTiming(),false)
+    report(4,[])
     assert.ok(r.startTiming())
-    report(4,[{fd:4,mode:'SETUP'}])
+    report(5,[{fd:4,mode:'SETUP'}])
     assert.equal(r.timingState().active,false)
     assert.ok(children[1].stdin.writableEnded)
     assert.equal(r.startTiming(),false)

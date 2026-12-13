@@ -136,6 +136,53 @@ static void platform_checks() {
     std::cout<<"PASS compatible tokens, generic fallback and changing per-sample sources\n";
 }
 
+static void bounded_discovery() {
+    Fixture f;
+    Files files{f.root};
+    bool clipped=false;
+    f.put("/proc/values","12345");
+    assert(files.read("/proc/values",5,&clipped)=="12345" && !clipped);
+    assert(files.read("/proc/values",4,&clipped).empty() && clipped);
+    f.put("/proc/extra","test");
+    clipped=false;
+    assert(files.list("/proc",&clipped,1).size()==1 && clipped);
+    assert(files.list("/proc",nullptr,1).empty());
+    DeviceDirectory dirs;
+    f.put("/sys/block/old/device","1");
+    assert(dirs.get(files,"/sys/block",0).size()==1);
+    f.put("/sys/block/new/device","1");
+    assert(dirs.get(files,"/sys/block",4999).size()==1);
+    assert(dirs.get(files,"/sys/block",5000).size()==2);
+    fs::remove_all(f.root+"/sys/block/old");
+    assert(dirs.get(files,"/sys/block",10000).front()=="new");
+    f.put("/proc/device-tree/compatible","rockchip,rk3568");
+    Rockchip chip(files);
+    assert(chip.collect(0).find("\"isp\":[]")!=string::npos);
+    f.put("/proc/rkisp-vir1","Output rkisp_selfpath Format:NV12 Size:640x480 (frame:1 frameloss:0)\n");
+    assert(chip.collect(1000).find("rkisp_selfpath")==string::npos);
+    assert(chip.collect(5000).find("rkisp_selfpath")!=string::npos);
+    f.put("/proc/rkisp-vir1","Output rkisp_selfpath Format:NV12 Size:640x480 (frame:31 frameloss:0)\n");
+    assert(chip.collect(6000).find("\"fps\":30")!=string::npos);
+    fs::remove(f.root+"/proc/rkisp-vir1");
+    assert(chip.collect(7000).find("\"isp\":[]")!=string::npos);
+    Options opt;
+    set_target(opt,"unit","sample.service");
+    f.put("/sys/fs/cgroup/system.slice/sample.service/cgroup.procs",string(65537,'1'));
+    assert(!camera::find_owner(opt,files));
+    assert(System(opt,files).collect(0).find("\"truncated\":true")!=string::npos);
+    // Thousands of memberships below the byte cap exercise the count cap.
+    string members;
+    for (int i=1;i<=4097;++i) members+=std::to_string(i)+"\n";
+    f.put("/sys/fs/cgroup/system.slice/sample.service/cgroup.procs",members);
+    f.put("/proc/1/comm","camera_service\n");
+    assert(!camera::find_owner(opt,files));
+    assert(System(opt,files).collect(0).find("\"truncated\":true")!=string::npos);
+    for (int i=1;i<=257;++i) f.put("/sys/block/d"+std::to_string(i)+"/device","1");
+    assert(dirs.get(files,"/sys/block",15000).size()==256 && dirs.clipped);
+    assert(System(opt,files).collect(0).find("\"topology_truncated\":true")!=string::npos);
+    std::cout<<"PASS bounded file reads, topology refresh, counters and oversized groups\n";
+}
+
 static void hardware_metrics() {
     Fixture f;
     assert(Rockchip({f.root}).collect(10)=="null");
@@ -349,6 +396,7 @@ int main() {
     bsp_checks();
     linux_metrics();
     platform_checks();
+    bounded_discovery();
     hardware_metrics();
     assert(quote("q\"\\\n") == "\"q\\\"\\\\\\u000a\"");
     assert(number({}) == "null");

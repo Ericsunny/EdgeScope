@@ -36,3 +36,7 @@ The existing RKNN worker was selected by PID and had the runtime library mapped.
 ## 2026-12-13 · Collector design review
 
 [RK3568 sampling costs and design recommendations / 实板采样成本与设计建议](overhead-review.md) · [Trial data / 分轮数据](overhead-review.csv). Tests separate CPU consumption from blocking time and distinguish the deployed P13 gateway from the isolated S26 collector.
+
+## 2026-12-13 · Lightweight sampling / 轻量化采集
+
+[Acceptance plan and results / 验收计划与结果](lightweight.md) · [Per-leg data / 分轮数据](lightweight.csv). Four independent A/B/B/A comparisons cover S26 to P0, P0 to P1, P1 to P2 and S26 to P2 on RK3568. 四组独立对照均使用隔离程序和空闲相机，测量采集进程的开销及快照获取时间。

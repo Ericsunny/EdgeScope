@@ -9,6 +9,7 @@
       "binary": "/opt/example/bin/edgescope",
       "target": { "unit": "example.service" },
       "camera": "native",
+      "cameraDetail": true,
       "timing": {
         "binary": "/opt/example/bin/edgescope-timing",
         "worker": "camera"

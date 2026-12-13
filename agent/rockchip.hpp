@@ -9,11 +9,12 @@ class Rockchip {
         string format;
     };
     Files files;
+    DeviceDirectory devfreq,isp_nodes;
     string soc;
     string compatible;
     int64_t last_ms = -1;
     std::map<string,Frame> previous;
-    string clocks(bool gpu_busy) const;
+    string clocks(int64_t ms,bool gpu_busy);
     string paths(int64_t ms);
 public:
     explicit Rockchip(Files source = {});

@@ -5,29 +5,71 @@
 #include <fstream>
 #include <memory>
 #include <sstream>
+#include <utility>
 
 namespace edge {
 // The optional prefix is only injected by tests. The CLI reads the live kernel.
 struct Files {
     string root;
-    string read(const string& path) const {
+    // Never parse a prefix as a complete counter or membership file.
+    string read(const string& path,size_t limit=256*1024,bool* clipped=nullptr) const {
         std::ifstream in(root + path);
         if (!in) return {};
-        std::ostringstream bytes;
-        bytes << in.rdbuf();
-        return bytes.str();
+        string bytes;
+        char chunk[4096];
+        do {
+            in.read(chunk,sizeof chunk);
+            auto n=static_cast<size_t>(in.gcount());
+            if (n>limit-bytes.size()) {
+                if (clipped) *clipped=true;
+                return {};
+            }
+            bytes.append(chunk,n);
+        } while (in);
+        return in.bad() ? string{} : bytes;
     }
-    std::vector<string> list(const string& path) const {
+    std::vector<string> list(const string& path,bool* clipped=nullptr,size_t limit=4096) const {
         struct Close {
             void operator()(DIR *d) const { closedir(d); }
         };
         std::unique_ptr<DIR, Close> dir(opendir((root + path).c_str()));
         std::vector<string> names;
         if (dir) {
-            while (auto *d = readdir(dir.get()))
-                if (d->d_name[0] != '.') names.emplace_back(d->d_name);
+            while (auto *d = readdir(dir.get())) {
+                if (d->d_name[0]=='.') continue;
+                if (names.size()>=limit) {
+                    if (!clipped) return {};
+                    *clipped=true;
+                    break;
+                }
+                names.emplace_back(d->d_name);
+            }
         }
         std::sort(names.begin(), names.end());
+        return names;
+    }
+};
+
+// Only stable device names are cached. Always read live counters and
+// rediscover processes, threads, sockets and cgroup members on each sample.
+class DeviceDirectory {
+    std::vector<string> names;
+    int64_t discovered=-1;
+public:
+    bool clipped=false;
+    const std::vector<string>& get(const Files& files,const string& path,int64_t ms,
+                                   string_view prefix={}) {
+        if (discovered<0 || ms<discovered || ms-discovered>=5000) {
+            clipped=false;
+            auto entries=files.list(path,&clipped);
+            names.clear();
+            for (auto& name:entries) {
+                if (!prefix.empty() && name.compare(0,prefix.size(),prefix)!=0) continue;
+                if (names.size()>=256) { clipped=true; break; }
+                names.push_back(std::move(name));
+            }
+            discovered=ms;
+        }
         return names;
     }
 };

@@ -93,3 +93,11 @@ Chromium 在 320 至 1440 像素的 8 档宽度检查概览、线程、硬件、
 [分项开销、对照与验收建议 / Measurements and proposed gates](overhead-review.md) · [分轮数据 / Trials](overhead-review.csv)。RK3568 上独立对照 P13 与 S26，发现 GPU 利用率同步读取约等候 100 ms。仅在隔离副本中跳过该字段，获取相机快照 p95 从 150.91 降到 46.19 ms。未部署或更改默认行为。早期采样尝试因缺少进程 io 节点或未取得后台 time 输出而舍弃，保留原始记录，最终统一使用进程时钟。首次跟踪遗漏 readlinkat，补测后单列统计。
 
 On RK3568, omitting only the blocking GPU utilisation read in a temporary control reduced sample-start-to-snapshot p95 from 150.91 to 46.19 ms. No deployment or default change. Discarded early trials lacked per-process io or background time output. Retained the records and used process ticks for all comparable trials. A second trace added the missing readlinkat syscall.
+
+## 2026-12-13 · P0–P2 · 轻量化采集 / Lightweight sampling
+
+[验收口径与结果 / Gates and results](lightweight.md) · [分轮记录 / Per-leg measurements](lightweight.csv) · [操作说明 / Operator settings](guide.md#native-camera-detail--原生相机详情)
+
+P0 将 GPU 利用率改为显式选项。保留首次快照缺测记录，补测同名父子进程后重跑。P1 让空闲采集跳过描述符遍历。P2 缓存设备名、限制枚举、支持按会话传输主机信息。复查发现自动计时需要空闲连接列表，计时示例单独开启详情。缺证据仍禁止启动。每步比较前一版，最后用 S26 与 P2 再做一次独立对照。未改动运行中的相机和网关。
+
+P0 makes GPU utilisation optional. The initial missing snapshot is documented. A parent and child fixture preceded a complete rerun. P1 skips idle descriptor walks. P2 bounds discovery, caches device names and supports sending host metadata once per session. Automatic timing requires a client list even when idle, so the timing example enables detail. Missing evidence still blocks timing. Each step has an adjacent comparison and a final separate S26 versus P2 control. The installed camera and gateway were left unchanged.
