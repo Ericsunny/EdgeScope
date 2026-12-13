@@ -53,3 +53,22 @@ test('camera profiles accept fixed monitor modes only',()=>{
   assert.throws(()=>profile({binary:'/opt/read;ls'}))
   assert.throws(()=>profile({binary:'/opt/read',supervisor:'1'}))
 })
+
+test('native client and writer detail never crosses generation or session gaps',()=>{
+  const c=new Camera()
+  function read(seq,generation,bytes,patch={}){
+    const row=JSON.parse(record(seq,patch).replace(/"instance":(\d+)/,'"instance":"$1"'))
+    row.diagnostics={clients:[{fd:7,mode:'PLAY',send_bytes:8192,lag_ms:333.3,skip:2,evict:0}],
+      writer:{generation,phase:1,in:bytes,done:0,oldest_ms:48,observer:{count:1,reclaim_ms:5}}}
+    return c.read(JSON.stringify(row)).diagnostic
+  }
+  const key='16000000000000001'
+  assert.equal(read(1,key,128).writer.in_Bps,null)
+  const d=read(2,key,640)
+  assert.deepEqual([d.clients[0].send,d.writer.in_Bps,d.writer.done_Bps,d.writer.observer.reclaim_ms],[8192,512,0,5])
+  assert.equal(read(3,key,2).writer.in_Bps,null)
+  assert.equal(read(4,'16000000000000002',728).writer.in_Bps,null)
+  assert.equal(read(5,'16000000000000002',800,{epoch:2}).writer.in_Bps,null)
+  assert.equal(read(12,key,1024).writer.in_Bps,null)
+  assert.equal(c.read(record(13)).diagnostic,null)
+})

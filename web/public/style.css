@@ -118,3 +118,8 @@ html[lang=en] nav a{padding-inline:10px;gap:8px}
 @media(max-width:395px){.picker select{max-width:31vw}.picker svg:first-child,.card .badge{display:none}html[lang=en] .actions{gap:5px}html[lang=en] .actions button{padding-inline:7px}.live{font-size:11px}}
 
 #camState.warning{color:#a83d19;background:#fff0e6;padding:4px 8px;border-radius:5px}
+
+#clients{margin-top:18px}
+#timeToggle{background:var(--ink,#172d41);color:white;padding:9px 15px;border-radius:8px;font-size:13px}
+#timeToggle:disabled{opacity:.55;cursor:default}
+#diagnostics .facts b{overflow-wrap:anywhere;text-align:right}

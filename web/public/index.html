@@ -52,6 +52,11 @@
         <div class="camDetails"><div id="detection" class="facts"></div><div id="recording" class="facts"></div><div id="delivery" class="facts"></div></div>
         <p id="camNote"></p>
       </section>
+      <section class="panel" id="diagnostics" hidden>
+        <div class="row"><h2>写盘与预览</h2><span class="sub" id="writePhase"></span></div>
+        <div class="camDetails"><div id="waitRows" class="facts"></div><div id="ioRows" class="facts"></div><div id="memRows" class="facts"></div></div>
+        <div id="clients" class="scroll"></div>
+      </section>
       <section class="panel" id="timing" hidden>
         <div class="row"><h2>加速器分段计时</h2><button type="button" id="timeToggle"></button></div>
         <p id="timeStatus" aria-live="polite"></p>

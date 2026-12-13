@@ -65,3 +65,7 @@ With a compatible Linux camera supervisor, set `"camera":"native"` and `"target"
 ### Optional accelerator timing
 
 Only on an approved test target, run `build/edgescope-timing --pid 1234 --seconds 10` with the actual worker PID. For browser controls add `"timing":{"binary":"/opt/example/bin/edgescope-timing","pid":1234}` to that profile. Omit the field to disable controls. Refresh the configured PID after a worker restart. Requires tracefs access and compatible symbols. The gateway never elevates privileges. See [limits and validation](docs/migration.md#p11).
+
+### Per-client and writer detail
+
+Native camera input can read optional v1 preview and writer summaries. Match each client FD to a TCP socket to inspect Send-Q separately from the ring backlog. Queue age, rates, limits and kernel reclaim statistics are shown when supported. Missing or changing sources remain unavailable. No media content is read. See [P12](docs/migration.md#p12).

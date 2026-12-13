@@ -76,3 +76,7 @@ Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将�
 ### 按需加速器计时
 
 仅在获准的测试目标上使用 `build/edgescope-timing --pid 1234 --seconds 10`，将 1234 换成实际推理进程号。网页控制需要在对应设备配置中显式添加 `"timing":{"binary":"/opt/example/bin/edgescope-timing","pid":1234}`。默认关闭，进程重启后要更新 PID。要求有 tracefs 权限和匹配的函数符号，网关不会自动提权。详见[验收与限制](docs/migration.md#p11)。
+
+### 客户端与写入诊断
+
+原生相机输入可读取可选的 v1 预览和写入摘要。按客户 FD 匹配 TCP 套接字，分开展示 Send-Q 和环形缓存积压。支持时显示排队时间、吞吐、容量限制和内核回收。数据缺失或连接变化时明确降级，不读音视频内容。详见 [P12](docs/migration.md#p12)。

@@ -37,3 +37,13 @@ The VM fixture produced complete calls. A duration limit, an interrupt, pipe EOF
 独立工具使用私有 tracefs 实例和唯一探针组。会话期间存在全局 uprobe 定义，即使按 PID 过滤，映射同一文件的其他进程也可能受扰。只在授权的隔离测试环境使用，每轮核实工作进程号。网页每个配置共享一轮 60 秒计时，不自动重试，最后一页离开即关闭管道。普通采集器不启探针。
 
 虚拟机上执行 `make test` 后运行 `build/timing-target 9`，在另一个终端指定该 PID。实测取得完整调用，超时、显式中断、管道断开和目标退出四种结束路径均无残留实例，全局定义哈希恢复。合成事件验证睡眠至唤醒 7 ms，不含等待调度，RGA 成功配对 2 ms。后处理 CPU 估算扣除被调离时间，NPU 等待只计提交 ioctl 内睡眠到唤醒，不能代表硬件纯执行时间。RGA 统计全设备驱动提交至中断。丢失窗口作废。虚拟机缺失的硬件指标留空，生产相机未挂探针。
+
+## P12
+
+For compatible v1 shared summaries, verify the recorder's parent and start time, pin each descriptor with O_PATH and validate name, type, UID, length, version and sequence before consuming data. A live inode maps a per-client Send-Q. A 90 kHz clock maps ring lag. Oldest wait, current and peak I/O, rate baselines by generation, capacity rejects and optional reclaim / throttle decisions now have separate fields. The panels do not load a kernel observer.
+
+Three isolated Linux test passes used two loopback endpoints, a bounded 64 KiB send with a small receive buffer, nonzero TCP backlog, PLAY / SETUP, 600 ms ring lag, 66 ms peak queue wait and 8 ms reclaim fixtures. Disconnection, wrong owner, odd sequence, unsupported version and stale preview degraded safely. Gateway tests covered new generations, counter reset and gaps. The RK3568 read-only comparison matched five serials. The live system had no RTSP clients and an idle writer, so nonzero load and kernel data are fixture evidence only.
+
+针对兼容的 v1 摘要，校验录像进程的父进程与启动时间。用 O_PATH 固定对象，核对名称、类型、属主、长度、版本和发布序列。通过套接字 inode 关联 TCP Send-Q，按 90 kHz 换算环形缓存滞后。分别显示最早排队、当前与峰值 I/O、分代速率、容量拒绝、可选内核回收和限速判断。面板不加载内核观测模块。
+
+隔离 Linux 样本连续通过三轮。回环连接使用小接收缓存和一次 64 KiB 发送，验证非零 Send-Q。共享区样本覆盖 PLAY、SETUP、600 ms 环形缓存积压、66 ms 排队峰值、8 ms 回收，以及断开、父进程不符、奇数序列、未知版本与预览过期。网关覆盖代次切换、计数回退与时间缺口。RK3568 五组同序号基础快照一致，现场无 RTSP 客户且写入空闲，非零负载与回收数据仅有隔离证据。

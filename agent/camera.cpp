@@ -1,4 +1,5 @@
 #include "camera.hpp"
+#include "diagnostics.hpp"
 #include "system.hpp"
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -99,6 +100,7 @@ string encode(const Snapshot& s,uint64_t now){
         f.add("result_age",age.str());
     } else f.add("result_age","null");
     root.add("frame",f.str());
+    root.add("diagnostics",diagnostics::collect(s.recorder,s.owner));
     return root.str();
 }
 

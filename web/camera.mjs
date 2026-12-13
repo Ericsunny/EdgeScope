@@ -20,6 +20,32 @@ const ns=x=>typeof x==='bigint'
 const flag=x=>[0,1].includes(x)?Boolean(x):null
 const blank=state=>({state})
 
+// Keep writer generations as decimal strings. A rate requires two samples of
+// the same writer in one uninterrupted camera session.
+function detail(data,previous,dt){
+  if(!data || typeof data!=='object') return null
+  const clients=Array.isArray(data.clients) && data.clients.length<=10 &&
+    data.clients.every(x=>count(x?.fd) && ['PLAY','SETUP','changed'].includes(x.mode))
+    ?data.clients.map(x=>({fd:x.fd,mode:x.mode,send:value(x.send_bytes),outside:x.outside===true,
+      frames:value(x.frames),lag:round(x.lag_ms),skip:value(x.skip),evict:value(x.evict)})):null
+  const w=data.writer
+  if(!count(w?.phase) || w.phase>4 || typeof w.generation!=='string' ||
+     !/^\d{1,20}$/.test(w.generation)) return {clients,writer:null}
+  const diff=k=>w.phase && previous?.generation===w.generation && dt>0 && dt<=3 &&
+    count(w[k]) && count(previous[k]) && previous[k]<=w[k]?round((w[k]-previous[k])/dt):null
+  const writer={phase:w.phase,generation:w.generation,in_Bps:diff('in'),done_Bps:diff('done')}
+  for(const k of ['tid','waiting','bytes','peak','in','done','errors','rejected','byte_limit','packet_limit'])
+    writer[k]=value(w[k])
+  for(const k of ['oldest_ms','consume_ms','io_ms','max_io_ms','max_wait_ms']) writer[k]=round(w[k])
+  const o=w.observer
+  if(o && count(o.count)){
+    const stats=writer.observer={saved:o.saved===true}
+    for(const k of ['count','reclaim_ms','max_ms','active_ms','pages','positive','decisions','requested_ms','unpaired','memcg'])
+      stats[k]=round(o[k])
+  }
+  return {clients,writer}
+}
+
 export class Camera {
   constructor(){this.reset()}
   reset(state='waiting'){
@@ -60,6 +86,9 @@ export class Camera {
       const base=this.window[0], dt=base?Number(f.sent_ns-base.ns)/1e9:0
       this.window.push({key,serial:f.serial,ns:f.sent_ns,completed:f.completed,accepted:f.accepted})
       this.observed=at
+      const continuous=this.window.length>1 && prev?.key===key
+      const diagnostic=detail(s.diagnostics,continuous?this.last.diagnostic?.writer:null,
+        continuous?timeMs(s.now_ns)/1000-this.last.nowMs/1000:0)
       const probe=s.host?.probe
       const timing=probe?.attached && probe.left>0 ? Object.fromEntries(
         ['run_ms','get_ms','post_ms','wait_ms','post_cpu_ms','rga','jobs','calls','detect_ms','infer_ms','other_ms']
@@ -81,7 +110,7 @@ export class Camera {
         health:value(f.health),event:value(f.event),sealed:value(f.sealed),failed:value(f.failed),
         recovery:value(f.recovery_count),encoder:value(f.encoder_failures),returns:value(f.return_failures),
         refused:value(f.refused),pending:value(s.pending),delivery:value(s.delivered),
-        errors:value(s.errors),retries:value(s.retries),timing
+        errors:value(s.errors),retries:value(s.retries),timing,diagnostic
       }
     } catch {return this.reset('invalid')}
   }

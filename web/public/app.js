@@ -289,6 +289,31 @@ $('timeToggle').onclick=async()=>{
   } catch { if(stream===events) put('timeStatus',T('操作未获确认，请检查连接')) }
 }
 
+function renderDiagnostics(d) {
+  $('diagnostics').hidden=!d
+  if(!d) return
+  const w=d.writer??{},o=w.observer
+  const ms=n=>format(n,2,' ms'), integer=n=>format(n,0)
+  const pair=(a,b)=>integer(a)+' / '+integer(b)
+  const phases=[T('空闲'),T('写入中'),T('排空中'),T('已排空'),T('写入失败')]
+  put('writePhase',(phases[w.phase]??T('写入统计不可用'))+(w.tid?' · TID '+w.tid:''))
+  $('writePhase').classList.toggle('warning',w.phase===4 || w.rejected>0 || w.errors>0)
+  facts('waitRows',[[T('待写包 / 上限'),pair(w.waiting,w.packet_limit)],
+    [T('待写字节 / 上限'),pair(w.bytes,w.byte_limit)],[T('最早等待'),ms(w.oldest_ms)],
+    [T('最长排队'),ms(w.max_wait_ms)],[T('入队速率'),speed(w.in_Bps)],[T('完成速率'),speed(w.done_Bps)]])
+  facts('ioRows',[[T('入队 / 完成字节'),pair(w.in,w.done)],[T('当前消费'),ms(w.consume_ms)],
+    [T('当前写入'),ms(w.io_ms)],[T('最长写入'),ms(w.max_io_ms)],
+    [T('错误 / 容量拒绝'),pair(w.errors,w.rejected)],[T('写入代次'),w.generation??'—']])
+  facts('memRows',[[T('内核观测'),!o?T('不可用'):o.saved?T('已保存'):T('实时')],
+    [T('回收次数 / 页数'),pair(o?.count,o?.pages)],[T('累计回收'),ms(o?.reclaim_ms)],
+    [T('最长回收'),ms(o?.max_ms)],[T('当前回收'),ms(o?.active_ms)],
+    [T('正值 / 限速判断'),pair(o?.positive,o?.decisions)]])
+  table('clients',['FD','RTSP',T('滞后帧'),T('滞后时间'),T('跳过'),T('淘汰'),'TCP Send-Q'],
+    (d.clients??[]).map(x=>[x.fd,x.mode==='changed'?T('连接已变化'):x.mode,
+      x.outside?T('已越界'):integer(x.frames),ms(x.lag),integer(x.skip),integer(x.evict),
+      format(x.send,0,' B')]),d.clients?T('当前没有 RTSP 客户端'):T('客户端详情不可用'))
+}
+
 function cameraDetails(c) {
   $('camera').hidden=!c
   if (!c) return
@@ -322,6 +347,7 @@ function overview(l,r,current) {
   const freq=k=>mhz(r?.clocks.find(c=>c.kind===k)?.mhz)
   const c=current?.camera
   cameraDetails(c)
+  renderDiagnostics(c?.diagnostic)
   renderTiming()
   if(l) setupCards(['cpu','ram',r?'npu':'rx',l.thermal.length?'temp':'tx',...(c?['fps','hz','age','queue']:[])])
   else if(!keys.length) setupCards(['cpu','ram','rx','tx'])

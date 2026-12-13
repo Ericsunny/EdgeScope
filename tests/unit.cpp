@@ -1,4 +1,7 @@
 #include "core.hpp"
+#include "diagnostics.hpp"
+#include <sys/mman.h>
+#include <netinet/in.h>
 #include "camera.hpp"
 #include <sys/socket.h>
 #include <time.h>
@@ -153,7 +156,67 @@ static void camera_checks(){
     std::cout<<"PASS v2 peer, lengths, lifetime, clock and supervisor change\n";
 }
 
+static void diagnostics_test() {
+    using namespace edge::diagnostics;
+    Queues tx;
+    std::istringstream tcp("0: addr addr 01 00010000:00000000 00:0 0 0 0 1834\n"
+                           "1: addr addr 0A 00000005:00000000 00:0 0 0 0 1835\n");
+    queues(tcp,tx);
+    assert(tx.size()==1 && tx.at("socket:[1834]")==65536);
+    int a=memfd_create("rkcam-preview-v1",MFD_CLOEXEC);
+    int b=memfd_create("rkcam-evw-v1",MFD_CLOEXEC);
+    int listener=socket(AF_INET,SOCK_STREAM,0),peer=socket(AF_INET,SOCK_STREAM,0);
+    sockaddr_in addr{};
+    addr.sin_family=AF_INET;
+    addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    auto ptr=reinterpret_cast<sockaddr*>(&addr);
+    socklen_t len=sizeof addr;
+    assert(bind(listener,ptr,len)==0 && listen(listener,1)==0 && !getsockname(listener,ptr,&len));
+    int small=4096;
+    assert(!setsockopt(peer,SOL_SOCKET,SO_RCVBUF,&small,sizeof small));
+    assert(!connect(peer,ptr,len));
+    int conn=accept(listener,nullptr,nullptr);
+    assert(conn>=0 && a>=0 && b>=0);
+    timespec t{};
+    clock_gettime(CLOCK_MONOTONIC,&t);
+    uint64_t now=t.tv_sec*1000000000ull+t.tv_nsec;
+    Preview v{};
+    v.version=1;v.sample=now;v.count=2;
+    v.rows[0]={conn,1,0,124,5,6,18,54000};
+    v.rows[1]={peer,0,0,9,0,0,0,0};
+    Writer w{};
+    w.version=1;w.phase=2;w.generation=now;w.tid=77;w.bytes=4000;w.waiting=2;
+    w.oldest=now-50000000;w.max_wait=66000000;w.observer=-1;w.saved=1;
+    w.last.tid=77;w.last.count=3;w.last.total=8000000;
+    auto sample=[&]{
+        assert(pwrite(a,&v,sizeof v,0)==sizeof v && pwrite(b,&w,sizeof w,0)==sizeof w);
+        return diagnostics::collect(getpid(),getppid());
+    };
+    auto row=sample();
+    for (const auto* s:{"\"mode\":\"PLAY\"","\"mode\":\"SETUP\"","\"send_bytes\":0",
+        "\"lag_ms\":600","\"max_wait_ms\":66","\"reclaim_ms\":8","\"bytes\":4000"})
+        assert(row.find(s)!=string::npos);
+    assert(diagnostics::collect(getpid(),getppid()+1)=="null");
+    // Bound the backlog exercise to this socket on the loopback interface.
+    const string payload(65536,'x');
+    assert(send(conn,payload.data(),payload.size(),MSG_DONTWAIT)>8192);
+    row=sample();
+    auto pos=row.find("\"send_bytes\":");
+    assert(pos!=string::npos && std::stoul(row.substr(pos+13))>0);
+    v.rows[0].outside=1;w.last.tid=10;
+    row=sample();
+    assert(row.find("\"lag_ms\":null")!=string::npos && row.find("\"observer\":null")!=string::npos);
+    close(conn);
+    assert(sample().find("\"mode\":\"changed\"")!=string::npos);
+    v.seq=1;w.version=9;
+    assert(sample()=="{\"clients\":null,\"writer\":null}");
+    v.seq=2;v.sample=now-3000000000;
+    assert(sample()=="{\"clients\":null,\"writer\":null}");
+    close(a);close(b);close(peer);close(listener);
+}
+
 int main() {
+    diagnostics_test();
     camera_checks();
     linux_metrics();
     hardware_metrics();
