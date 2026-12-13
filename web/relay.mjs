@@ -182,7 +182,12 @@ export class Relay {
     this.history = []
     this.state = 'connecting'
     this.input=new Feed(profile.run,open,this.times,(line,session)=>this.sample(line,session),()=>{
-      this.stopTiming()
+      // A reconnect can resolve to a different task lifetime. Clear even the
+      // last stopped result and broadcast the reset to existing tabs.
+      this.reading=null
+      this.timingFailed=false
+      if(this.probe) this.stopTiming()
+      else if(this.profile.timing) this.send('timing',this.timingState())
       this.state='offline'
       this.latest=null
       this.camera?.reset()
@@ -258,6 +263,7 @@ export class Relay {
     clearTimeout(this.idle)
     this.stopTiming()
     this.reading=null
+    this.timingFailed=false
     this.input.stop()
     this.monitor?.stop()
     this.camera?.reset()

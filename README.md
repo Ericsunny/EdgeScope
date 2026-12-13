@@ -69,3 +69,7 @@ Only on an approved test target, run `build/edgescope-timing --pid 1234 --second
 ### Per-client and writer detail
 
 Native camera input can read optional v1 preview and writer summaries. Match each client FD to a TCP socket to inspect Send-Q separately from the ring backlog. Queue age, rates, limits and kernel reclaim statistics are shown when supported. Missing or changing sources remain unavailable. No media content is read. See [P12](docs/migration.md#p12).
+
+### Replacement decision
+
+The native input is suitable for routine web monitoring of the tested camera. Keep existing SSH and specialist tools available. The native collector plus sshd used about 1.11% of one core compared with 0.40% for S22 in short, read-only runs. [Measurements, rollback and remaining checks](docs/migration.md#p13).

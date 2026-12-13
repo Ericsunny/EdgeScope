@@ -20,6 +20,12 @@ A profile shares one collector among up to eight streams. Pausing freezes the cu
 
 ## Optional camera adapter
 
+Use `"camera":"native"` with the supervisor PID or unit for v2 on a compatible LP64 host. The agent must share the supervisor UID and be allowed to read the local socket and process metadata. It verifies the sender, instance, message sizes and monotonic times. A stale or incompatible camera should leave the host stream available. Optional v1 preview and writer details require permission to read their metadata. Keep the old profile under a different ID for comparison.
+
+Accelerator timing is a separate, privileged option. Only for an approved test worker, add `"timing":{"binary":"/opt/example/bin/edgescope-timing","pid":1234}`. Verify the PID before starting a session. Profiles using this option are labelled on-demand tracing. Click Sample for 60 s to start, Stop now to cancel. Pausing the view does not stop a shared timing session. Active windows add probe columns to CSV. Check [limitations and cleanup](migration.md#p11). The normal data path uses no probes.
+
+### Legacy input
+
 Add `"camera":{"binary":"/opt/example/monitor-web"}` to a profile for an existing S22 monitor with --dashboard support. For an S21 monitor use `"camera":{"binary":"/opt/example/monitor","supervisor":1234}` with the actual supervisor PID. Update that PID after a restart. Both inputs must run on the same device. EdgeScope starts one additional read-only monitor per active camera profile and never sends probe control bytes.
 
 Completed frames and accepted results use application counters over 0.4 to 5.5 seconds. Age uses the source, ready and acceptance timestamps of the same result. Invalid or stale readings are hidden. A reading older than 2 seconds is stale. Storage data expires after 20 seconds. The network summary excludes loopback and can count virtual interfaces twice. The disk summary is available for a single whole disk only. Inspect individual devices on the hardware page.
@@ -35,10 +41,10 @@ The Chinese and English interfaces use identical telemetry, CSV headers and repo
 
 ## Install into a private directory
 
-After a successful build, choose a new directory owned by your account. For example, `make install PREFIX="$HOME/.local/edgescope"` places both executables in its bin subdirectory. Use `"$HOME/.local/edgescope/bin/edgescope" --count 2` to verify the collector. The dashboard looks in build/edgescope by default. Point the local profile's binary field at the installed absolute path if you use a different location.
+After a successful build, choose a new directory owned by your account. For example, `make install PREFIX="$HOME/.local/edgescope"` places all three executables in its bin subdirectory. Use `"$HOME/.local/edgescope/bin/edgescope" --count 2` to verify the collector. The dashboard looks in build/edgescope by default. Point the local profile's binary field at the installed absolute path if you use a different location.
 
 For a staging tree, run `make install DESTDIR="$PWD/stage" PREFIX=/usr/local`. When packaging a cross-build, add the same BUILD and CXX arguments used to build it. Do not run an ARM program on an x86 host.
 
-Keep the original build products. To remove the personal installation use `make uninstall PREFIX="$HOME/.local/edgescope"` with the same build directory. Both installed files must match the original builds before removal. The Makefile refuses to replace existing files and does not remove directories. It installs no services or kernel changes. The workstation gateway runs directly from the source tree.
+Keep the original build products. To remove the personal installation use `make uninstall PREFIX="$HOME/.local/edgescope"` with the same build directory. All three installed files must match the original builds before removal. The Makefile refuses to replace existing files and does not remove directories. It installs no services or kernel changes. The workstation gateway runs directly from the source tree.
 
 For troubleshooting, verify that both computers have the expected binary digest and that the configured path survived reboot. An SSH error does not require restarting the monitored workload. [Validation and overhead](validation.md)

@@ -47,3 +47,37 @@ Three isolated Linux test passes used two loopback endpoints, a bounded 64 KiB s
 针对兼容的 v1 摘要，校验录像进程的父进程与启动时间。用 O_PATH 固定对象，核对名称、类型、属主、长度、版本和发布序列。通过套接字 inode 关联 TCP Send-Q，按 90 kHz 换算环形缓存滞后。分别显示最早排队、当前与峰值 I/O、分代速率、容量拒绝、可选内核回收和限速判断。面板不加载内核观测模块。
 
 隔离 Linux 样本连续通过三轮。回环连接使用小接收缓存和一次 64 KiB 发送，验证非零 Send-Q。共享区样本覆盖 PLAY、SETUP、600 ms 环形缓存积压、66 ms 排队峰值、8 ms 回收，以及断开、父进程不符、奇数序列、未知版本与预览过期。网关覆盖代次切换、计数回退与时间缺口。RK3568 五组同序号基础快照一致，现场无 RTSP 客户且写入空闲，非零负载与回收数据仅有隔离证据。
+
+## P13
+
+**Engineering checks passed. Use native mode for routine web monitoring. Keep the existing terminal and specialist dashboard available.** The camera service, boot choice, tracing settings and deployed tools stayed unchanged.
+
+- Built from clean trees on Linux x86_64 with GCC 9.4 and for AArch64 with GCC 9.3 using warnings as errors. The rebuilt ARM collector matched the measured binary byte for byte. Rehearsed installation under a private prefix with an older version beside it. Existing targets blocked replacement. A modified timing executable prevented removal of all three files. Switching the private link back restored the old binary and a working sample. Clean removal succeeded.
+- Tested a real browser with the original and native profiles. Verified live age, language switching while paused, 25-column CSV export and offline reimport. A separate simulated source verified start and stop, 11 more timing columns, nonzero details and five widths from 320 to 1440 pixels. A disconnect test initially retained the last timing reading across sessions. The gateway now clears it and never rearms on reconnect. Profiles allowing active timing are labelled explicitly.
+- [Six measured windows](migration-samples.csv) used a running RK3568 camera, two passes per mode in idle / S22 / native / native / S22 / idle order. Each window used 17 supervisor snapshots at about 1 Hz over approximately 16 s. The common reference reader stayed outside per-monitor process accounting. Idle means no dashboard tab. One Chromium tab opened the actual gateway in each active window. Both used one SSH connection. No tracing or synthetic camera workload was enabled. The measurements used the P12 collector and UI before the P13 disconnect and display fixes.
+
+| Mode | Completed fps | Accepted Hz | Age mean / P95 ms | Collector + sshd, one core | Combined RSS MiB | Renderer task time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Idle | 29.996 | 14.982 | 58.77 / 64.19 | — | — | — |
+| S22 | 30.000 | 15.000 | 59.89 / 70.96 | 0.40% | 8.71 | 0.49% |
+| Native | 30.002 | 15.001 | 59.72 / 71.27 | 1.11% | 10.38 | 0.70% |
+
+Rates use application counter differences and monotonic time. Age is source to acceptance for 34 sampled results per mode, with pooled nearest-rank P95. Other columns average the two windows. Processor ticks were sampled at 100 Hz on the board. RSS sums can include shared pages. The workstation gateway and SSH client together used about 56.8 vs 56.5 MiB of working set. Zero tick deltas do not prove zero cost. Renderer task time comes from Chromium TaskDuration divided by elapsed time. Whole-board CPU fluctuated from 16.27% to 21.58%. No speedup or latency equivalence is inferred. No sequence gaps, stale rejects, encode or buffer return failures appeared in the samples.
+
+**Retirement gates.** Verify persistent paths and recovery across a real board boot, actual accelerator timings and cleanup against the old tool, and nonzero multi-client and writer pressure on a test board. Preserve the original SSH command until terminal output, journal diagnostics and operator workflows are covered. The native adapter targets this camera ABI. A temporary directory and a VM rollback do not certify a production install.
+
+**工程验收通过，日常网页可优先使用原生模式。保留现有终端和专项看板。** 相机服务、启动选择、追踪配置和已部署程序均未修改。
+
+- 在 Linux x86_64 上用 GCC 9.4 及 AArch64 交叉工具链 GCC 9.3 干净构建，警告按错误处理。ARM 采集器与对照版逐字节一致。虚拟机独立目录并列安装新旧版，拒绝覆盖同名程序。修改测试副本的计时器后，卸载拒绝删除整组文件。切回旧目录后哈希一致且采样正常，另一次干净卸载通过。
+- 实际浏览器核验原配置、原生配置、结果年龄、暂停状态切换语言、25 列 CSV 导出与离线回读。另用模拟源验证启停、增加 11 列计时字段、非零详情和 320 到 1440 像素五档宽度。断开测试首次暴露重连保留上轮读数，已修复。网关清除旧计时，不自动重启探针。允许主动计时的配置显式标识。
+- [六轮实测数据](migration-samples.csv)依次为空闲、S22、原生、原生、S22、空闲。每轮在运行中的 RK3568 上约 16 秒，每秒取一次监督器快照，共 17 条。共同使用的对照读数进程不计入各监控工具。空闲指无看板标签页。两种网页均用单个 Chromium 标签页连接真实网关，各用一条 SSH 连接。未开启探针或人为制造相机负载。对照使用 P12 采集器和页面，随后 P13 修复断线清理与显示。
+
+| 模式 | 完成 fps | 接受 Hz | 年龄均值 / P95 毫秒 | 采集器与 sshd 单核合计 | 合计 RSS MiB | 浏览器主线程任务时间占比 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 空闲 | 29.996 | 14.982 | 58.77 / 64.19 | — | — | — |
+| S22 | 30.000 | 15.000 | 59.89 / 70.96 | 0.40% | 8.71 | 0.49% |
+| 原生 | 30.002 | 15.001 | 59.72 / 71.27 | 1.11% | 10.38 | 0.70% |
+
+帧率和检测接受频率取业务计数与单调时间差。结果年龄取源帧至接受，每种模式 34 次抽样合并按最近秩计算 P95，其他列取两轮均值。板端每秒 100 个 CPU 计时单位，RSS 直接求和可能重复计算共享页。PC 网关与 SSH 客户端工作集约 56.8 和 56.5 MiB。零计数增量不能证明无开销。浏览器按 Chromium TaskDuration 差值占时间差的比例统计。整板 CPU 在 16.27% 到 21.58% 间波动，不能据此认定加速或时延等价。样本中未见序号缺口、超龄拒绝、编码或归还失败。
+
+**正式下线条件。** 在测试板验证持久路径和重启恢复，并与旧工具对照真实加速器计时及清理、多客户端积压和写入压力。原有 SSH 命令在终端交互、日志诊断和操作流程覆盖前继续保留。原生适配器面向特定相机 ABI，临时目录与虚拟机回退演练无法证明正式部署可用。

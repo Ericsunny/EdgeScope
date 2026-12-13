@@ -1,0 +1,7 @@
+phase,mode,elapsed_s,system_cpu_pct,collector_one_core_pct,sshd_one_core_pct,remote_rss_mib,gateway_one_core_pct,local_ssh_one_core_pct,local_working_set_mib,renderer_task_pct,completed_fps,accepted_hz,sampled_age_mean_ms,sampled_age_p95_ms,page_errors
+0,idle,16.25,19.606,,,,,,,,29.999,14.968,59.565,71.816,0
+1,s22,16.26,17.239,0.369,0,8.695,0,0,56.504,0.626,30,15,61.025,70.962,0
+2,native,16.25,16.271,1.046,0.123,10.379,0.175,0,56.426,0.781,30.009,14.973,59.741,71.699,0
+3,native,16.22,19.628,1.048,0,10.371,0,0,56.543,0.629,29.994,15.028,59.705,71.272,0
+4,s22,16.25,21.584,0.308,0.123,8.73,0,0,57.086,0.356,30,15,58.763,71.867,0
+5,idle,16.26,20.904,,,,,,,,29.994,14.997,57.982,62.304,0

@@ -165,6 +165,30 @@ test('HTTP is read only, keeps profile paths private and rejects unknown hosts a
   } finally {server.shutdown()}
 })
 
+test('an offline base stops timing and recovers without restarting the probe',async()=>{
+  const children=[]
+  const p=make({...device,timing:{binary:'/opt/edgescope-timing',pid:89}}).get('test')
+  const r=new Relay(p,()=>{const c=child();children.push(c);return c},{retry:5})
+  try {
+    r.join(client())
+    children[0].stdout.write(JSON.stringify(sample())+'\n')
+    const first=r.history[0].session
+    assert.ok(r.startTiming())
+    children[1].stdout.write('{"schema":"edgescope-timing/1","calls":5,"left":59,"run_ms":40}\n')
+    children[0].emit('close')
+    assert.equal(r.state,'offline')
+    assert.equal(r.timingState().active,false)
+    assert.ok(children[1].stdin.writableEnded)
+    await wait(25)
+    assert.equal(children.length,3)
+    children[2].stdout.write(JSON.stringify(sample())+'\n')
+    assert.equal(r.state,'live')
+    assert.notEqual(r.history.at(-1).session,first)
+    assert.equal(r.history.at(-1).timing,undefined)
+    assert.equal(r.timingState().reading,null)
+  } finally {r.stop()}
+})
+
 test('opt-in timing shares one bounded session and never retries an attachment',async()=>{
   const timing={binary:'/opt/edgescope-timing',pid:45}
   for(const bad of [{...timing,pid:'45'},{...timing,binary:'/opt/x;id'}])

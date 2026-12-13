@@ -263,6 +263,8 @@ function hardware(l,r) {
 
 let timing=null
 function renderTiming(){
+  put('policy',timing?T('按需追踪'):T('只读采集'))
+  put('policyFoot',timing?T('EdgeScope · 已配置主动计时'):T('EdgeScope · 只读监测'))
   $('timing').hidden=!timing
   if(!timing) return
   const {active,reading:r,failed}=timing
@@ -298,13 +300,13 @@ function renderDiagnostics(d) {
   const phases=[T('空闲'),T('写入中'),T('排空中'),T('已排空'),T('写入失败')]
   put('writePhase',(phases[w.phase]??T('写入统计不可用'))+(w.tid?' · TID '+w.tid:''))
   $('writePhase').classList.toggle('warning',w.phase===4 || w.rejected>0 || w.errors>0)
-  facts('waitRows',[[T('待写包 / 上限'),pair(w.waiting,w.packet_limit)],
-    [T('待写字节 / 上限'),pair(w.bytes,w.byte_limit)],[T('最早等待'),ms(w.oldest_ms)],
+  facts('waitRows',[[T('待写包 / 上限'),pair(w.waiting,w.packet_limit||null)],
+    [T('待写字节 / 上限'),pair(w.bytes,w.byte_limit||null)],[T('最早等待'),ms(w.oldest_ms)],
     [T('最长排队'),ms(w.max_wait_ms)],[T('入队速率'),speed(w.in_Bps)],[T('完成速率'),speed(w.done_Bps)]])
   facts('ioRows',[[T('入队 / 完成字节'),pair(w.in,w.done)],[T('当前消费'),ms(w.consume_ms)],
     [T('当前写入'),ms(w.io_ms)],[T('最长写入'),ms(w.max_io_ms)],
-    [T('错误 / 容量拒绝'),pair(w.errors,w.rejected)],[T('写入代次'),w.generation??'—']])
-  facts('memRows',[[T('内核观测'),!o?T('不可用'):o.saved?T('已保存'):T('实时')],
+    [T('错误 / 容量拒绝'),pair(w.errors,w.rejected)],[T('写入代次'),w.phase?w.generation:'—']])
+  facts('memRows',[[T('内核观测'),!o?(w.phase===0?'—':T('不可用')):o.saved?T('已保存'):T('实时')],
     [T('回收次数 / 页数'),pair(o?.count,o?.pages)],[T('累计回收'),ms(o?.reclaim_ms)],
     [T('最长回收'),ms(o?.max_ms)],[T('当前回收'),ms(o?.active_ms)],
     [T('正值 / 限速判断'),pair(o?.positive,o?.decisions)]])
@@ -348,7 +350,6 @@ function overview(l,r,current) {
   const c=current?.camera
   cameraDetails(c)
   renderDiagnostics(c?.diagnostic)
-  renderTiming()
   if(l) setupCards(['cpu','ram',r?'npu':'rx',l.thermal.length?'temp':'tx',...(c?['fps','hz','age','queue']:[])])
   else if(!keys.length) setupCards(['cpu','ram','rx','tx'])
   const meta={
@@ -421,6 +422,7 @@ function render() {
     T('连接中断，正在重试。历史曲线已保留。请检查 SSH 别名和采集器路径。'))
   $('pause').disabled=!live && !frozen
   $('export').disabled=!data.rows.length
+  renderTiming()
   if(section==='tasks') displayTasks(l,false)
   else if(section==='hardware') hardware(l,r)
   else overview(l,r,s?latest:null)
