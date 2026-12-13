@@ -3,7 +3,7 @@
 #include <cstddef>
 
 namespace edge::camera {
-// Local, little-endian LP64 v2 layout. All sizes are checked before field access.
+// Local little-endian LP64 prefixes. Check the negotiated length before use.
 struct Frame {
     uint32_t version,size;
     uint64_t instance,serial,sent_ns,completed,dq_ns,complete_ns;
@@ -28,9 +28,12 @@ struct Snapshot {
     // v3 only, contiguous with the v2 frame.
     uint64_t open_reject[6], cooldown_until_ns, throttled;
     uint64_t blocked_since_ns, orphans, orphan_bytes, orphan_oldest_s;
+    // v4 extends the supervisor only. The recorder frame remains v3.
+    uint64_t audited_ns, invalid_receipts, invalid_media, failed_receipts, holds;
 };
 constexpr size_t v2_bytes=offsetof(Snapshot,open_reject);
-static_assert(v2_bytes==480 && sizeof(Snapshot)==576 && offsetof(Snapshot,frame)==96 &&
+constexpr size_t v3_bytes=offsetof(Snapshot,audited_ns);
+static_assert(v2_bytes==480 && v3_bytes==576 && sizeof(Snapshot)==616 && offsetof(Snapshot,frame)==96 &&
               offsetof(Frame,result_source_ns)==368,"unsupported camera layout");
 
 int find_owner(const Options&,const Files&);

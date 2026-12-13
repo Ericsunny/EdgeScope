@@ -123,3 +123,10 @@ html[lang=en] nav a{padding-inline:10px;gap:8px}
 #timeToggle{background:var(--ink,#172d41);color:white;padding:9px 15px;border-radius:8px;font-size:13px}
 #timeToggle:disabled{opacity:.55;cursor:default}
 #diagnostics .facts b{overflow-wrap:anywhere;text-align:right}
+
+.storageAudit{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 16px;margin-top:12px;padding:10px 12px;border-radius:6px;background:#f2f5f8;color:#4d5f76;font-size:13px}
+.storageAudit[data-level=clear]{background:#eaf7f4;color:#09665e}
+.storageAudit[data-level=critical]{background:#fff0ed;color:#982b1a}
+.storageAudit[data-level=warning]{background:#fff4dd;color:#864813}
+#storageAge{margin-inline-start:auto;font-size:12px}
+#storageIssues:empty{display:none}

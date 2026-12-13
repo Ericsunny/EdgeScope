@@ -32,3 +32,7 @@ The existing RKNN worker was selected by PID and had the runtime library mapped.
 - Two windows of the same running build had 26 age samples each. P95 was 67.23 and 64.61 ms. CLI and browser JSON reports agreed. This difference is ordinary run-to-run variation and does not establish a performance improvement.
 - The browser tests covered live system and camera pages, disconnected camera input handling in the relay, persisted language selection, offline file comparison, invalid input and layout widths from 320 to 1440 pixels.
 - A private staging directory verified installation, execution and removal. Duplicate installation failed. Changing one installed executable made removal fail before either file was deleted.
+
+## 2026-12-13 · Collector design review
+
+[RK3568 sampling costs and design recommendations / 实板采样成本与设计建议](overhead-review.md) · [Trial data / 分轮数据](overhead-review.csv). Tests separate CPU consumption from blocking time and distinguish the deployed P13 gateway from the isolated S26 collector.

@@ -21,7 +21,7 @@ void usage() {
     std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
               << "  --interval-ms 250..60000  default 1000\n"
               << "  --count N                 exit after N samples\n"
-              << "  --camera                  read local v3/v2 via --unit or supervisor --pid\n"
+              << "  --camera                  read local v4/v3/v2 via --unit or supervisor --pid\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
               << "  --pipe                    exit when stdin closes\n"
               << "  --pid PID | --tid TID | --name COMM | --unit NAME.service\n";

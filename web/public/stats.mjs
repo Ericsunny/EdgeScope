@@ -1,5 +1,7 @@
 // Shared by the offline browser page and Node CLI. No filesystem or network here.
 export const fields={
+  storage_level:'存储级别',audit_age_s:'巡检年龄 · s',invalid_receipts:'坏回执',invalid_media:'媒体异常',
+  failed_receipts:'失败回执',delivery_holds:'挂起任务',orphan_groups:'未归属段',delivery_conflicts:'交付冲突',
   even_opens:'偶相位开段数',odd_opens:'奇相位开段数',
   wait_ms:'锁申请至获得 · ms',hold_ms:'持锁 · ms',
   interval_ms:'编码完成间隔 · ms',dq_interval_ms:'出队间隔 · ms',process_ms:'出队至编码完成 · ms',buffer_ms:'持有缓冲 · ms',

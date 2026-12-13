@@ -1,4 +1,4 @@
-// Optional v3/v2 adapter. It only receives snapshots, never sends trace controls.
+// Optional v4/v3/v2 adapter. It only receives snapshots, never sends trace controls.
 const count=x=>Number.isSafeInteger(x) && x>=0
 const value=x=>count(x)?x:null
 const valid=x=>Number.isFinite(x) && x>=0
@@ -63,6 +63,31 @@ function detail(data,previous,dt){
   return {clients,writer}
 }
 
+// Latest completed managed scan, not a lifetime counter. A missing scanner
+// must not clear an outstanding incident. v2/v3 can still prove partial risks.
+export function storageAlert(s,volume,previous=null){
+  const v4=s.schema_version===4
+  const age=v4 && ns(s.audited_ns) && s.audited_ns>0n && s.audited_ns<=s.now_ns
+    ?timeMs(s.now_ns-s.audited_ns):null
+  const validAudit=age!==null && age<=130000 &&
+    [s.invalid_receipts,s.invalid_media,s.failed_receipts,s.holds,s.orphans].every(count)
+  const state=!v4?'unsupported':age>130000?'expired':validAudit?'fresh':'unavailable'
+  const current=k=>validAudit?s[k]:null
+  const orphan=s.schema_version===3?value(s.orphans):current('orphans')
+  const conflicts=value(s.conflicts)
+  const critical=volume===3 || current('invalid_receipts')>0 || current('invalid_media')>0 ||
+    current('failed_receipts')>0 || current('holds')>0
+  const warning=volume===2 || orphan>0 || conflicts>0
+  const level=critical?'critical':warning?'warning':
+    validAudit && volume===1 && conflicts===0?'clear':'unknown'
+  const open=critical || warning || (level==='unknown' && previous?.open===true)
+  const change=critical || warning ? (!previous?.open?'raised':
+    previous.level!==level?'changed':null) : level==='clear' && previous?.open?'cleared':null
+  return {state,level,open,change,ageSeconds:age===null?null:round(age/1000),
+    receipts:current('invalid_receipts'),media:current('invalid_media'),
+    failed:current('failed_receipts'),holds:current('holds'),orphans:orphan,conflicts}
+}
+
 export class Camera {
   constructor(){this.reset()}
   reset(state='waiting'){
@@ -76,7 +101,7 @@ export class Camera {
       const s=typeof line==='string'?decodeSnapshot(line):line
       if (s.unavailable) return this.reset()
       const f=s.frame
-      if (![2,3].includes(s.schema_version) || typeof s.instance!=='string' ||
+      if (![2,3,4].includes(s.schema_version) || typeof s.instance!=='string' ||
           !/^[1-9]\d{0,19}$/.test(s.instance) || !f || !Array.isArray(f.reject) ||
           ![s.now_ns,f.sent_ns,f.complete_ns].every(ns) ||
           ![s.owner,s.recorder,f.serial,f.epoch,f.generation,
@@ -98,7 +123,7 @@ export class Camera {
         return this.reset('invalid')
       const fresh=a && f.health===1 && f.valid_ns<=f.sent_ns && s.now_ns-f.valid_ns<=2000000000n
       const volume=count(f.volume_sample_ms) && f.volume_sample_ms>0 &&
-        Math.abs(timeMs(s.now_ns)-f.volume_sample_ms)<=20000
+        f.volume_sample_ms<=timeMs(s.now_ns) && timeMs(s.now_ns)-f.volume_sample_ms<=20000
       this.window=this.window.filter(x=>f.sent_ns-x.ns<=5500000000n).slice(-31)
       const base=this.window[0], dt=base?Number(f.sent_ns-base.ns)/1e9:0
       this.window.push({key,serial:f.serial,ns:f.sent_ns,completed:f.completed,accepted:f.accepted})
@@ -110,9 +135,11 @@ export class Camera {
       const timing=probe?.attached && probe.left>0 ? Object.fromEntries(
         ['run_ms','get_ms','post_ms','wait_ms','post_cpu_ms','rga','jobs','calls','detect_ms','infer_ms','other_ms']
           .map(k=>[k,round(probe[k])])) : null
+      const storage=storageAlert(s,volume?f.volume_state:null,
+        this.last.key===key?this.last.storage:null)
       return this.last={
         state:'live', key, serial:f.serial, nowMs:timeMs(s.now_ns), sentMs:timeMs(f.sent_ns),
-        gate:admission(s,f,volume?f.volume_state:0),
+        gate:admission(s,f,volume?f.volume_state:0),storage,
         owner:s.owner,pid:s.recorder,completed:f.completed,accepted:f.accepted,received:f.received,
         fps:dt>=.4?round((f.completed-base.completed)/dt):null,
         hz:dt>=.4?round((f.accepted-base.accepted)/dt):null,seconds:round(dt),

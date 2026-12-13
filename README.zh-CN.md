@@ -12,6 +12,8 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。常规采集在目标机�
 
 [实战排查 · 人员漏录、慢客户端与同输入对照](docs/scenarios.md)
 
+[相机存储告警与版本兼容](docs/storage-alerts.md)
+
 ![在通用 Linux 虚拟机上用 EdgeScope 查看网络发送速率](docs/linux.png)
 
 ## 快速开始
@@ -67,7 +69,7 @@ Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将�
 
 在受测 RK3568 相机上，EdgeScope 已取代 S22 网页看板。两个浏览器标签页共享一个原生 SSH 采集器。保留 `rkcammon` 作为 SSH 终端排障工具。[实板验收报告](docs/migration.md#board-handoff)记录了分段计时、预览积压、写盘压力、故障恢复和验证边界。
 
-1. 在设备上运行 `build/edgescope --unit example.service --camera --count 3`，检查本机 v3/v2 状态接口。将示例替换为实际监督器单元名，也可以指定监督器 PID。运行用户须与发布方同一 UID。采集器会核对对端与消息布局，业务数据不可用时仍采集系统指标。
+1. 在设备上运行 `build/edgescope --unit example.service --camera --count 3`，检查本机 v4/v3/v2 状态接口。将示例替换为实际监督器单元名，也可以指定监督器 PID。运行用户须与发布方同一 UID。采集器会核对对端与消息布局，业务数据不可用时仍采集系统指标。
 2. 按[接入说明](web/README.md#可选相机数据源)调整[相机配置示例](web/camera.example.json)。常规监控只需采集器。移除 `timing` 即可关闭主动计时入口，省略 `redirectS22` 则不占用 18368 端口。
 3. 启用计时后，`"worker":"camera"` 在每次请求时重新定位当前推理进程。网关检查业务健康、预录、事件和预览连接。只在获准时启动，避免同时用终端挂载探针。[操作指南](web/README.md#加速器计时)也说明了固定 PID 的用法。
 

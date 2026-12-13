@@ -317,6 +317,28 @@ function renderDiagnostics(d) {
       format(x.send,0,' B')]),d.clients?T('当前没有 RTSP 客户端'):T('客户端详情不可用'))
 }
 
+function renderStorage(c) {
+  const s=c.storage
+  const level=s?.level??'unknown'
+  const labels={critical:T('存储异常'),warning:T('存储提醒'),unknown:T('存储状态待确认'),clear:T('存储检查正常')}
+  const coverage={unsupported:T('当前版本未提供巡检数据'),unavailable:T('未取得归档巡检结果'),
+    expired:T('归档巡检已过期'),fresh:T('受管归档巡检')}
+  const issues=[]
+  if(c.volume===2) issues.push(T('空间不足'))
+  if(c.volume===3) issues.push(T('录像卷不可用'))
+  if(![1,2,3].includes(c.volume)) issues.push(T('录像卷状态未知'))
+  for(const [key,label] of [['receipts','坏回执'],['media','媒体异常'],['failed','失败回执'],
+      ['holds','挂起任务'],['orphans','未归属段'],['conflicts','交付冲突']])
+    if(s?.[key]>0) issues.push(T(label)+' '+s[key])
+  if(s?.open && level==='unknown') issues.push(T('上次告警尚未确认解除'))
+  if(s?.change==='cleared') issues.push(T('告警已解除'))
+  $('storageAudit').dataset.level=level
+  put('storageState',labels[level])
+  put('storageIssues',issues.join(' · '))
+  put('storageAge',(coverage[s?.state]??T('未取得归档巡检结果'))+
+    (finite(s?.ageSeconds)?' · '+format(s.ageSeconds,0,' s'):''))
+}
+
 function cameraDetails(c) {
   $('camera').hidden=!c
   if (!c) return
@@ -326,7 +348,8 @@ function cameraDetails(c) {
   put('camState',c.state==='live'?'PID '+c.pid+T(' · 快照 ')+c.serial:label[c.state])
   const yesNo=x=>x==null?'—':x?T('是'):T('否')
   const volumes=[T('未知'),T('可写'),T('空间不足'),T('不可用')]
-  const warn=c.state==='live' && (c.gate?.allowed===false || c.gate?.orphans>0 || c.volume!==1 || [c.gaps,c.stale,c.mismatch,c.failed,c.encoder,c.returns,c.errors,c.refused].some(x=>x>0))
+  renderStorage(c)
+  const warn=c.state==='live' && (c.gate?.allowed===false || c.storage?.open || c.volume!==1 || [c.gaps,c.stale,c.mismatch,c.failed,c.encoder,c.returns,c.errors,c.refused].some(x=>x>0))
   $('camState').classList.toggle('warning',warn)
   if(warn) $('camState').append(' · '+T('请检查存储或异常计数'))
   facts('detection',[[T('采集轮次 / 检测代次'),text(c.epoch)+' / '+text(c.generation)],[T('其他匹配拒绝'),text(c.mismatch)],
@@ -338,7 +361,7 @@ function cameraDetails(c) {
   facts('recording',[[T('新开段准入'),state+(g?.mismatch?' · '+T('待同步'):'')],
     [T('监督器 / 录像器'),text(g?.wanted)+' / '+text(g?.applied)],
     [T('禁止时长'),format(g?.seconds,1,' s')],
-    [T('未决段 / 字节'),text(g?.orphans)+' / '+text(g?.bytes)],
+    [T('未决段 / 字节'),text(c.storage?.orphans)+' / '+text(c.storage?.orphans==null?null:g?.bytes)],
     ...reasons.map((n,i)=>[T(n), (g?.blocked[i]?'● ':'')+text(g?.counters?.[i])]),
     [T('预录'),c.preroll==null?'—':c.preroll?T('已就绪'):T('未就绪')],
     [T('RTSP 客户 / 滞后包'),text(c.clients)+' / '+text(c.lagPackets)],[T('预览跳过'),text(c.skipped)],
@@ -458,14 +481,17 @@ $('export').onclick=()=>{
   const fields=['seq','mono','cpu','ram','npu','temp','rx','tx','reads','writes']
   let headers='time_utc,session,seq,mono_ms,cpu_pct,memory_pct,npu_peak_pct,temp_max_c,rx_KiB_s,tx_KiB_s,read_KiB_s,write_KiB_s'
   const data=windowRows(), camera=data.some(p=>p.camera)
-  if(camera) headers+=',main_fps,accepted_hz,age_ms,ready_ms,lag_ms,queue_bytes,stale,gaps,encoder_failures,return_failures,result_source_ns,result_ready_ns,result_accept_ns'
+  if(camera) headers+=',main_fps,accepted_hz,age_ms,ready_ms,lag_ms,queue_bytes,stale,gaps,encoder_failures,return_failures,result_source_ns,result_ready_ns,result_accept_ns,storage_level,audit_age_s,invalid_receipts,invalid_media,failed_receipts,delivery_holds,orphan_groups,delivery_conflicts'
   const probes=data.some(p=>p.timing)?['calls','run_ms','get_ms','post_ms','post_cpu_ms','detect_ms','infer_ms','other_ms','wait_ms','rga','jobs']:[]
   if(probes.length) headers+=','+probes.map(k=>'probe_'+k).join(',')
   const csv=[headers,...data.map(p=>{
     const c=p.camera??{}
     const cells=fields.map(k=>p[k])
     if(camera) cells.push(p.fps,p.hz,p.age,c.ready,c.lag,c.queue,c.stale,c.gaps,c.encoder,c.returns,
-      c.result?.source,c.result?.ready,c.result?.accept)
+      c.result?.source,c.result?.ready,c.result?.accept,
+      ({clear:0,warning:1,critical:2})[c.storage?.level],c.storage?.ageSeconds,
+      c.storage?.receipts,c.storage?.media,c.storage?.failed,c.storage?.holds,
+      c.storage?.orphans,c.storage?.conflicts)
     cells.push(...probes.map(k=>p.timing?.[k]))
     return [new Date(p.at).toISOString(),p.session,...cells.map(x=>finite(x) || (typeof x==='string' && /^\d{1,20}$/.test(x))?x:'')].join(',')
   })].join('\r\n')

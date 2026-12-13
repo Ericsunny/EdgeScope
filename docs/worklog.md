@@ -87,3 +87,9 @@ Chromium 在 320 至 1440 像素的 8 档宽度检查概览、线程、硬件、
 按 1 Hz 各取 33 点，nice 为 10。RK3568 按服务读取时，30.01 秒内 32 tick，占单核 1.07%，VmHWM 2932 KiB。单独选择现有 RKNN 工作进程，30.02 秒内 25 tick，占 0.83%，2940 KiB。虚拟机双线程负载下 30.01 秒内 1 tick，占约 0.03%，3764 KiB，接近统计分辨率。仅计常规采集器，均低于 2% 和 10 MiB 参考线。服务观测末次快照的采集器状态为 D，随后正常退出，未测等待时长与原因。
 
 板上两次独立业务快照相隔约 1007 秒，服务实例、启动选择和原监控配置摘要一致，完成帧增加 30203，接受结果增加 15102，序号缺口、超龄、编码及归还失败均为 0。没有为测试启动第二个推理程序。现有 RKNN 工作进程与独立 RKNN 基准是不同场景。未验独立推理、RK3588 真机和长期稳定性。[英文测量口径及结果](validation.md)
+
+## 2026-12-13 · 轻量化复核
+
+[分项开销、对照与验收建议 / Measurements and proposed gates](overhead-review.md) · [分轮数据 / Trials](overhead-review.csv)。RK3568 上独立对照 P13 与 S26，发现 GPU 利用率同步读取约等候 100 ms。仅在隔离副本中跳过该字段，获取相机快照 p95 从 150.91 降到 46.19 ms。未部署或更改默认行为。早期采样尝试因缺少进程 io 节点或未取得后台 time 输出而舍弃，保留原始记录，最终统一使用进程时钟。首次跟踪遗漏 readlinkat，补测后单列统计。
+
+On RK3568, omitting only the blocking GPU utilisation read in a temporary control reduced sample-start-to-snapshot p95 from 150.91 to 46.19 ms. No deployment or default change. Discarded early trials lacked per-process io or background time output. Retained the records and used process ticks for all comparable trials. A second trace added the missing readlinkat syscall.
