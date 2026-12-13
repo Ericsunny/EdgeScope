@@ -70,6 +70,7 @@ struct Options {
     int count = 0;
     bool pipe = false;
     bool camera = false;
+    bool bsp = false;
     string selector;
     string target;
 };

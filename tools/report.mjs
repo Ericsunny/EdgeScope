@@ -3,6 +3,7 @@ import {readFileSync,statSync} from 'node:fs'
 import {parse,compare,FrameWatch,frameHeader,replay} from '../web/public/stats.mjs'
 import {createInterface} from 'node:readline'
 import {once} from 'node:events'
+import {topology} from './topology.mjs'
 
 async function watch(args){
   const detector=new FrameWatch(...args.map(Number))
@@ -24,16 +25,21 @@ async function watch(args){
   if(tail)await emit(tail)
 }
 
-function read(path) {
+function file(path) {
   const st=statSync(path)
   if (!st.isFile() || st.size>16*1024*1024) throw Error('Expected a regular file up to 16 MiB')
-  return parse(readFileSync(path,'utf8'))
+  return readFileSync(path,'utf8')
+}
+function read(path){
+  return parse(file(path))
 }
 try {
   const args=process.argv.slice(2)
-  if(args[0]==='--watch')await watch(args.slice(1))
+  if(args[0]==='--topology'&&args.length===2)console.log(JSON.stringify(topology(file(args[1])),null,2))
+  else if(args[0]==='--watch')await watch(args.slice(1))
   else if(args[0]==='--replay'&&args.length===3){
     if(statSync(args[1]).size>1024*1024)throw Error('Labels exceed 1 MiB')
+    if(!statSync(args[1]).isFile())throw Error('Expected a regular file')
     const result=replay(JSON.parse(readFileSync(args[1],'utf8')),read(args[2]))
     console.log(JSON.stringify(result,null,2))
   }else run(args)

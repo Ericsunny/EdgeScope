@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "bsp.hpp"
 #include "../timing/worker.hpp"
 #include "diagnostics.hpp"
 #include <sys/mman.h>
@@ -36,6 +37,30 @@ struct Fixture {
 static string sample_stat(int id, int ticks, int start) {
     return std::to_string(id) + " (a ) b) S 1 2 3 4 5 6 7 8 9 10 " +
         std::to_string(ticks) + " 0 0 0 20 0 1 0 " + std::to_string(start) + " 512 3";
+}
+
+static void bsp_checks() {
+    Fixture f;
+    auto empty=bsp({f.root});
+    assert(empty.find("\"i2c\":null")!=string::npos && empty.find("\"camera_irqs\":null")!=string::npos);
+    string path="/sys/bus/i2c/devices/";
+    f.put(path+"1-001a/name","sensor\n");
+    f.put(path+"1-001a/power/runtime_status","suspended\n");
+    fs::create_symlink("../../drivers/sensor",f.root+path+"1-001a/driver");
+    f.put(path+"5-0036/name","missing\n");
+    f.put(path+"2-0036/other","");
+    f.put(path+"i2c-3/name","adapter");
+    f.put("/sys/class/video4linux/video5/name","rkisp_mainpath");
+    fs::create_symlink("../../../rkisp-vir0",f.root+"/sys/class/video4linux/video5/device");
+    f.put("/proc/interrupts"," CPU0 CPU1\n 3: 9 3 128 Edge ISP\n 4: 0 0 GIC SPI\n");
+    auto r=bsp({f.root});
+    for (auto key:{"\"bound\"","\"unbound\"","\"unknown\"","suspended","rkisp-vir0","\"total\":\"12\""})
+        assert(r.find(key)!=string::npos);
+    assert(r.find("adapter")==string::npos && r.find("SPI")==string::npos);
+    f.put("/proc/interrupts"," CPU0 CPU1\n 3: 9 GIC Edge ISP\n");
+    assert(bsp({f.root}).find("\"camera_irqs\":null")!=string::npos);
+    for (int i=6;i<=70;++i) f.put(path+std::to_string(i)+"-001a/name","a");
+    assert(bsp({f.root}).find("\"truncated\":true")!=string::npos);
 }
 
 static void linux_metrics() {
@@ -258,6 +283,7 @@ int main() {
         assert(!camera_worker(fsroot,"fixture.service"));
     }
     camera_checks();
+    bsp_checks();
     linux_metrics();
     hardware_metrics();
     assert(quote("q\"\\\n") == "\"q\\\"\\\\\\u000a\"");

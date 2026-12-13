@@ -60,3 +60,9 @@ Use examples/control.ndjson in Offline analysis or the report CLI. One producer 
 Run `node tools/report.mjs --replay examples/labels.json examples/deliveries.ndjson` or load deliveries as A and select the label file. Use a complete independent observation with matching clock, session and producer. Match each verified source instant once to the earliest ending eligible inclusive window. Only set verified after confirming usable output externally. Synthetic counts were 2 matches, 1 missed, 1 extra and 1 unverified. Separately, 655 historical phase CSV rows gave even/odd opens of 0/1, 1/1 and 0/0 across three clips. These selected clips have no independent denominator.
 
 在离线页选交付流 A 和标注，或执行上方命令。完整独立标注须与输入时钟、会话和来源一致。已由外部确认可用的交付按源时刻匹配最早结束的可用闭区间，每项只匹配一次。合成数据匹配 2、漏录 1、额外 1、未验证 1。三段历史相位表共 655 行，偶/奇开段分别为 0/1、1/1、0/0。已筛选片段缺少独立人次分母，不能计算真实召回。
+
+## P20 · Read passive BSP state and saved media links
+
+`edgescope --bsp --count 2` adds I²C clients, driver links, runtime PM, video parents and decimal IRQ totals (label filter, up to 64 per list). Null means unavailable. Run `node tools/report.mjs --topology graph.txt` on one saved `media-ctl -p` listing per controller. Historical captures yielded 6/18 and 10/10 enabled links. A separate RK3568 run found 33 video class entries, IMX415 bound and active, OV8858 bound and suspended. Both ISP counters advanced 31 with no reported loss. No bus scan or camera device access. Shared IRQ counts, bindings and enabled links cannot prove ACK or RAW transmission.
+
+用上述采样命令读 I²C 客户端、绑定、电源状态、视频父节点及按名称筛选的中断总数。各列表限 64 条，不可用返回 null。离线命令每次解析单个媒体控制器的拓扑记录，历史样本启用 6/18 与 10/10 条。单独实测 RK3568 有 33 个视频类节点，两传感器已绑定，IMX415 活跃、OV8858 挂起。两路 ISP 均前进 31 帧，报告丢失为零。未扫描总线或打开采集设备。共享中断、绑定或链路启用无法证明 ACK 或 RAW 传输。
