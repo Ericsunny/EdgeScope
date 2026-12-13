@@ -62,3 +62,9 @@ Linux 构建还会生成 `build/edgescope-trace`。例如 `build/edgescope-trace
 Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将两个原生程序放入指定目录的 bin 子目录。安装前须确认没有同名文件。浏览器网关仍从源码目录启动。保留当次编译产物，使用 `make uninstall PREFIX="$HOME/.local/edgescope"` 比对两个文件内容后再卸载。不会自动安装服务、模块或开机项。
 
 可使用 `make install DESTDIR="$PWD/stage" PREFIX=/usr/local` 在独立的临时目录准备安装文件。交叉编译时追加原来使用的 BUILD 和 CXX 参数。[实测开销](docs/validation.md) · [阶段验收](docs/next.md)
+
+## 替换验证
+
+参见 [P09–P13 判据与结果](docs/migration.md)。两个语言版本共用采样协议和统计口径。
+
+离线分析兼容旧 S22 CSV，将 completed_fps 映射为处理速率，main_fps 单独保留为 ISP 采集速率。缺失的时间戳和会话不会被补造。

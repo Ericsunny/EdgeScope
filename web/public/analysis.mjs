@@ -42,7 +42,7 @@ async function load(){
 }
 function labels(){
   for(const [id,data] of [['an',A],['bn',B]]) if(data)
-    put(id,data.rows+T(' 条记录 · ')+(data.kind==='samples'?data.sessions+T(' 个会话'):data.threads+T(' 个线程')))
+    put(id,data.rows+T(' 条记录 · ')+(data.format==='s22'?T('旧格式无会话标识'):data.kind==='samples'?data.sessions+T(' 个会话'):data.threads+T(' 个线程')))
   const keys=Object.keys(A.metrics).filter(k=>!B || B.metrics[k])
   $('metric').replaceChildren(...keys.map(k=>new Option(T(fields[k]),k)))
   return keys

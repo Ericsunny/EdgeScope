@@ -1,5 +1,18 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "请检查存储或异常计数": "Check storage or error counters",
+  "采集轮次 / 检测代次": "Capture / detection generation",
+  "其他匹配拒绝": "Other rejections",
+  "卷状态": "Volume",
+  "可写": "Writable",
+  "空间不足": "Low space",
+  "不可用": "Unavailable",
+  "未知": "Unknown",
+  "事件录像": "Recording active",
+  "写线程忙": "Writer busy",
+  "主路采集 · fps": "Main ISP · fps",
+  "副路采集 · fps": "Secondary ISP · fps",
+  "旧格式无会话标识": "Legacy file without session IDs",
   "主路处理": "Main stream",
   "检测接受": "Accepted",
   "结果年龄": "Result age",

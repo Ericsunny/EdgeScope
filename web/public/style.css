@@ -116,3 +116,5 @@ html[lang=en] nav a{padding-inline:10px;gap:8px}
 @media(max-width:800px){html[lang=en] aside{flex-direction:column;align-items:stretch;gap:10px}html[lang=en] nav{display:grid;grid-template-columns:1fr 1fr}html[lang=en] nav a{justify-content:center}}
 @media(max-width:620px){.picker select{max-width:37vw}.live{gap:6px}header{gap:5px}#language{font-size:11px;padding:4px 6px}html[lang=en] .card .label{font-size:12px}html[lang=en] .picker svg:first-child{display:none}}
 @media(max-width:395px){.picker select{max-width:31vw}.picker svg:first-child,.card .badge{display:none}html[lang=en] .actions{gap:5px}html[lang=en] .actions button{padding-inline:7px}.live{font-size:11px}}
+
+#camState.warning{color:#a83d19;background:#fff0e6;padding:4px 8px;border-radius:5px}

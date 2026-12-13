@@ -4,6 +4,10 @@ export const fields={
   rx_KiB_s:'接收 · KiB/s',tx_KiB_s:'发送 · KiB/s',read_KiB_s:'读 · KiB/s',write_KiB_s:'写 · KiB/s',
   main_fps:'主路处理 · fps',accepted_hz:'检测接受 · Hz',age_ms:'结果年龄 · ms',
   ready_ms:'源帧到就绪 · ms',lag_ms:'就绪到接受 · ms',queue_bytes:'队列 · B',
+  isp_main_fps:'主路采集 · fps',isp_side_fps:'副路采集 · fps',
+  probe_run_ms:'RKNN run · ms',probe_get_ms:'RKNN get · ms',probe_post_ms:'Post · ms',
+  probe_wait_ms:'NPU wait · ms',probe_post_cpu_ms:'CPU post · ms',rga_pct:'RGA · %',
+  probe_detect_ms:'Detect · ms',probe_infer_ms:'Inference · ms',probe_other_ms:'Other · ms',
   running_ms:'在核区间 · ms',offcpu_ms:'离核区间 · ms'
 }
 export const statistics=['mean','p50','p95','p99','max']
@@ -23,35 +27,49 @@ export function describe(items){
 }
 
 function snapshots(lines){
-  const headers=lines[0].split(',')
-  check(headers.slice(0,4).join(',')==='time_utc,session,seq,mono_ms' &&
+  let headers=lines[0].split(',')
+  const legacy=headers[0]==='time_utc' && headers.includes('completed_fps') &&
+    headers.includes('main_fps') && headers.includes('rate_window_s') && !headers.includes('session')
+  if (legacy) {
+    const aliases=new Map(Object.entries({main_fps:'isp_main_fps',side_fps:'isp_side_fps',
+      completed_fps:'main_fps',ready_to_accept_ms:'lag_ms',npu_pct:'npu_peak_pct',max_temp_c:'temp_max_c'}))
+    headers=headers.map(x=>aliases.get(x)??x)
+  }
+  check((legacy || headers.slice(0,4).join(',')==='time_utc,session,seq,mono_ms') &&
     headers.includes('cpu_pct') && new Set(headers).size===headers.length,'需要 EdgeScope 导出的 CSV')
   const keys=Object.keys(fields).filter(k=>headers.includes(k) && !['running_ms','offcpu_ms'].includes(k))
   const sessions=new Map(), timeline=[], rows=[]
   for (const line of lines.slice(1)) {
     const cells=line.split(',')
     check(cells.length===headers.length && finite(Date.parse(cells[0])) &&
-      /^[\w.-]{1,64}$/.test(cells[1]),'无效的 CSV 列数、时间或会话')
-    const row=Object.fromEntries(headers.slice(2).map((k,i)=>[k,cell(cells[i+2])]))
-    const prev=sessions.get(cells[1])
-    check(natural(row.seq) && row.seq>0 && natural(row.mono_ms) &&
-      (!prev || (row.seq>prev.seq && row.mono_ms>prev.mono_ms)),'会话内采样乱序或重复')
+      (legacy || /^[\w.-]{1,64}$/.test(cells[1])),'无效的 CSV 列数、时间或会话')
+    const offset=legacy?1:2
+    const row=Object.fromEntries(headers.slice(offset).map((k,i)=>{
+      const raw=cells[i+offset]
+      return [k,k.endsWith('_ns')?raw||null:cell(raw)]
+    }))
+    if (!legacy) {
+      const prev=sessions.get(cells[1])
+      check(natural(row.seq) && row.seq>0 && natural(row.mono_ms) &&
+        (!prev || (row.seq>prev.seq && row.mono_ms>prev.mono_ms)),'会话内采样乱序或重复')
+      sessions.set(cells[1],row)
+    }
     for (const k of keys) if (row[k]!==null) {
       check(k==='temp_max_c' || row[k]>=0,'指标不能为负数')
       check(!k.endsWith('_pct') || row[k]<=100,'百分比超过上限')
     }
-    sessions.set(cells[1],row)
     rows.push(row)
     const ns=[row.result_source_ns,row.result_ready_ns,row.result_accept_ns]
-    if (ns.some(finite)) {
-      const [s,r,a]=ns
-      check(ns.every(natural) && s<=r && r<=a && finite(row.age_ms) &&
-        Math.abs((a-s)/1e6-row.age_ms)<=.00501,'结果时间戳与年龄不一致')
-      timeline.push({session:cells[1],seq:row.seq,sourceNs:s,readyNs:r,acceptNs:a,
-        readyMs:(r-s)/1e6,lagMs:(a-r)/1e6,ageMs:(a-s)/1e6})
+    if (!legacy && ns.some(x=>x!=null)) {
+      check(ns.every(x=>/^\d{1,20}$/.test(x) && BigInt(x)<2n**64n),'结果时间戳与年龄不一致')
+      const [s,r,a]=ns.map(BigInt)
+      const ms=n=>Number(n)/1e6
+      check(s<=r && r<=a && finite(row.age_ms) && Math.abs(ms(a-s)-row.age_ms)<=.00501,'结果时间戳与年龄不一致')
+      timeline.push({session:cells[1],seq:row.seq,sourceNs:ns[0],readyNs:ns[1],acceptNs:ns[2],
+        readyMs:ms(r-s),lagMs:ms(a-r),ageMs:ms(a-s)})
     }
   }
-  return {kind:'samples',sessions:sessions.size,rows:rows.length,timeline,
+  return {kind:'samples',format:legacy?'s22':'edgescope',sessions:legacy?null:sessions.size,rows:rows.length,timeline,
     metrics:Object.fromEntries(keys.map(k=>[k,describe(rows.map(r=>r[k]))]))}
 }
 

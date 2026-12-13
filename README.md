@@ -51,3 +51,9 @@ Tested on x86_64 Linux and an RK3568 target. Multi-core NPU data has parser cove
 ## Installation and overhead
 
 Use `make install PREFIX="$HOME/.local/edgescope"` to stage the two native tools in a new private directory. The gateway runs from the source tree. See the [installation and removal instructions](docs/guide.md#install-into-a-private-directory) and [measured collector overhead](docs/validation.md).
+
+## Migration checks
+
+See [P09–P13 acceptance and results](docs/migration.md). Both language editions use identical wire fields and measurement rules.
+
+The offline analyzer also accepts legacy S22 CSV. It maps completed_fps to processing and preserves main_fps as the ISP rate. It never invents missing timestamps or session identifiers.

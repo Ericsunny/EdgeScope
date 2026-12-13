@@ -268,11 +268,18 @@ function cameraDetails(c) {
   const ms=n=>format(n,2,' ms')
   const label={waiting:T('等待业务快照'),stalled:T('快照超时'),invalid:T('数据不兼容'),offline:T('业务源已断开')}
   put('camState',c.state==='live'?'PID '+c.pid+T(' · 快照 ')+c.serial:label[c.state])
-  facts('detection',[[T('源帧 → 就绪'),ms(c.ready)],[T('就绪 → 接受'),ms(c.lag)],[T('接收 / 接受'),text(c.received)+' / '+text(c.accepted)],
+  const yesNo=x=>x==null?'—':x?T('是'):T('否')
+  const volumes=[T('未知'),T('可写'),T('空间不足'),T('不可用')]
+  const warn=c.state==='live' && (c.volume!==1 || [c.gaps,c.stale,c.mismatch,c.failed,c.encoder,c.returns,c.errors,c.refused].some(x=>x>0))
+  $('camState').classList.toggle('warning',warn)
+  if(warn) $('camState').append(' · '+T('请检查存储或异常计数'))
+  facts('detection',[[T('采集轮次 / 检测代次'),text(c.epoch)+' / '+text(c.generation)],[T('其他匹配拒绝'),text(c.mismatch)],
+    [T('源帧 → 就绪'),ms(c.ready)],[T('就绪 → 接受'),ms(c.lag)],[T('接收 / 接受'),text(c.received)+' / '+text(c.accepted)],
     [T('超龄拒绝'),text(c.stale)],[T('阳性'),text(c.positive)],[T('主路序号缺口'),text(c.gaps)]])
   facts('recording',[[T('预录'),c.preroll==null?'—':c.preroll?T('已就绪'):T('未就绪')],
     [T('RTSP 客户 / 滞后包'),text(c.clients)+' / '+text(c.lagPackets)],[T('预览跳过'),text(c.skipped)],
-    [T('可用空间'),format(c.free,0,' MiB')],[T('写入中'),c.busy==null?'—':c.busy?T('是'):T('否')],
+    [T('可用空间'),format(c.free,0,' MiB')],[T('卷状态'),volumes[c.volume]??'—'],
+    [T('事件录像'),yesNo(c.recording)],[T('写线程忙'),yesNo(c.busy)],
     [T('队列峰值'),finite(c.peak)?format(c.peak/1024,1,' KiB'):'—']])
   facts('delivery',[[T('封段 / 失败'),text(c.sealed)+' / '+text(c.failed)],[T('交付 / 待交付'),text(c.delivery)+' / '+text(c.pending)],
     [T('交付错误 / 重试'),text(c.errors)+' / '+text(c.retries)],[T('拒绝开段'),text(c.refused)],
@@ -391,7 +398,7 @@ $('export').onclick=()=>{
     const cells=fields.map(k=>p[k])
     if(camera) cells.push(p.fps,p.hz,p.age,c.ready,c.lag,c.queue,c.stale,c.gaps,c.encoder,c.returns,
       c.result?.source,c.result?.ready,c.result?.accept)
-    return [new Date(p.at).toISOString(),p.session,...cells.map(x=>finite(x)?x:'')].join(',')
+    return [new Date(p.at).toISOString(),p.session,...cells.map(x=>finite(x) || (typeof x==='string' && /^\d{1,20}$/.test(x))?x:'')].join(',')
   })].join('\r\n')
   const link=element('a')
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
