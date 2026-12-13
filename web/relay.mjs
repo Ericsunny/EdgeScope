@@ -26,6 +26,8 @@ export function profiles(config) {
     if (typeof binary !== 'string' || !safePath.test(binary) || binary.includes('..'))
       throw Error('Expected absolute Linux path to collector')
     const args = ['--pipe']
+    if (d.gpuBusy!==undefined && typeof d.gpuBusy!=='boolean') throw Error('Invalid gpuBusy')
+    if (d.gpuBusy) args.push('--gpu-busy')
     if (d.target !== undefined) {
       const keys = Object.keys(d.target ?? {})
       if (keys.length !== 1) throw Error('Choose one target')

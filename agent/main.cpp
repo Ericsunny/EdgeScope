@@ -22,6 +22,7 @@ void usage() {
               << "  --interval-ms 250..60000  default 1000\n"
               << "  --count N                 exit after N samples\n"
               << "  --camera                  read local v4/v3/v2 via --unit or supervisor --pid\n"
+              << "  --gpu-busy                read potentially blocking GPU utilisation\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
               << "  --pipe                    exit when stdin closes\n"
               << "  --pid PID | --tid TID | --name COMM | --unit NAME.service\n";
@@ -33,6 +34,7 @@ Options parse(int argc, char** argv) {
         string arg = argv[i];
         if (arg == "--camera") { opt.camera=true; continue; }
         if (arg == "--bsp") { opt.bsp=true; continue; }
+        if (arg == "--gpu-busy") { opt.gpu_busy=true; continue; }
         if (arg == "--pipe") { opt.pipe = true; continue; }
         if (++i == argc) throw std::invalid_argument("missing option value");
         string value = argv[i];
@@ -78,7 +80,7 @@ int run(const Options& opt) {
         sample.add("mono_ms", std::to_string(ms));
         sample.add("host", host.str());
         sample.add("linux", system.collect(ms));
-        sample.add("rockchip", chip.collect(ms));
+        sample.add("rockchip", chip.collect(ms,opt.gpu_busy));
         if (opt.bsp) sample.add("bsp",bsp({}));
         if (opt.camera) sample.add("camera",camera::collect(opt));
         std::cout << sample.str() << '\n' << std::flush;

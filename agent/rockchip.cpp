@@ -108,7 +108,7 @@ string Rockchip::platform() const {
     return platform.str();
 }
 
-string Rockchip::clocks() const {
+string Rockchip::clocks(bool gpu_busy) const {
     Array result;
     for (auto& device : files.list("/sys/class/devfreq")) {
         auto pos=device.rfind('.');
@@ -123,7 +123,8 @@ string Rockchip::clocks() const {
         item.add("mhz",hz && *hz>0 ? number(hz) : "null");
         // devfreq/load may report a policy value, not accelerator busy time.
         if (kind=="gpu") {
-            auto busy=pct(files.read(path+"device/utilisation"));
+            // On RK3568 this read sleeps for about 100 ms. Do not open it by default.
+            auto busy=gpu_busy ? pct(files.read(path+"device/utilisation")) : Reading{};
             item.add("busy_pct",number(busy));
         }
         result.add(item.str());
@@ -168,11 +169,11 @@ string Rockchip::paths(int64_t ms) {
     return result.str();
 }
 
-string Rockchip::collect(int64_t ms) {
+string Rockchip::collect(int64_t ms,bool gpu_busy) {
     if (soc.empty()) return "null";
     Object chip;
     chip.add("soc",quote(soc));
-    auto freq=clocks(), load=npu(files.read("/sys/kernel/debug/rknpu/load")), isp=paths(ms);
+    auto freq=clocks(gpu_busy), load=npu(files.read("/sys/kernel/debug/rknpu/load")), isp=paths(ms);
     auto busy=rga(files);
     chip.add("clocks",freq);
     chip.add("npu",load);

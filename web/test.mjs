@@ -8,6 +8,14 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { profiles, point, Relay } from './relay.mjs'
 import { createMonitor, port, createBookmark, bookmarkPort } from './server.mjs'
 
+test('GPU utilisation is a per-profile opt-in',()=>{
+  const opts={id:'board',label:'Board',local:true,binary:'/bin/edgescope'}
+  const run=o=>profiles({devices:[{...opts,...o}]}).get('board').run
+  assert.ok(!run({}).includes('--gpu-busy'))
+  assert.ok(run({gpuBusy:true}).includes('--gpu-busy'))
+  assert.throws(()=>run({gpuBusy:'false'}),/gpuBusy/)
+})
+
 const device={id:'test', label:'Example', ssh:'example', binary:'/opt/edgescope'}
 const make=d=>profiles({devices:[d]})
 const profile=make(device).get('test')

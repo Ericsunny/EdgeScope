@@ -143,6 +143,16 @@ static void hardware_metrics() {
     f.put("/sys/kernel/debug/rknpu/load","NPU load: Core0: 0%, Core1: 56%, Core2: 101%,");
     f.put("/sys/class/devfreq/another.npu/cur_freq","1000000000");
     f.put("/sys/class/devfreq/another.npu/load","100@1000000000Hz");
+    f.put("/sys/class/devfreq/test.gpu/cur_freq","600000000");
+    f.put("/sys/class/devfreq/test.gpu/device/utilisation","23");
+    Rockchip gpu({f.root});
+    const auto skipped=gpu.collect(1000);
+    assert(skipped.find("\"busy_pct\":null")!=string::npos);
+    assert(skipped.find("\"mhz\":600")!=string::npos);
+    assert(gpu.collect(2000,true).find("\"busy_pct\":23")!=string::npos);
+    f.put("/sys/class/devfreq/test.gpu/device/utilisation","0");
+    assert(gpu.collect(3000,true).find("\"busy_pct\":0")!=string::npos);
+    assert(gpu.collect(4000).find("\"busy_pct\":null")!=string::npos);
     auto isp=[&](int n) {
         f.put("/proc/rkisp-vir2","Output  rkisp_mainpath Format:NV12 Size:640x480 (frame:"+
                 std::to_string(n)+" rate:33ms delay:1ms frameloss:0)\n");
@@ -216,6 +226,13 @@ static void camera_checks(){
     tree.put(group,"12\n"); tree.put("/proc/12/comm","camera_service\n");
     assert(find_owner(opt,{tree.root})==12);
     tree.put(group,"11\n12\n"); assert(!find_owner(opt,{tree.root}));
+    tree.put("/proc/11/status","PPid:\t1\n");
+    tree.put("/proc/12/status","PPid:\t11\n");
+    assert(find_owner(opt,{tree.root})==11);
+    tree.put(group,"12\n11\n");
+    assert(find_owner(opt,{tree.root})==11);
+    tree.put("/proc/12/status","PPid:\t1\n");
+    assert(!find_owner(opt,{tree.root}));
     std::cout<<"PASS v2 peer, lengths, lifetime, clock and supervisor change\n";
 }
 

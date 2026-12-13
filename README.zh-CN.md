@@ -12,7 +12,9 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。常规采集在目标机�
 
 [实战排查 · 人员漏录、慢客户端与同输入对照](docs/scenarios.md)
 
-[相机存储告警与版本兼容](docs/storage-alerts.md)
+[相机存储告警与版本兼容](docs/storage-alerts.md) · [轻量化采样与实板验收](docs/lightweight.md)
+
+保留 GPU 频率。部分驱动每次读取 GPU 利用率约阻塞 100 ms，因此默认不读该项。使用 P0 或后续采集器时可加 `--gpu-busy`，或在网关设备配置中设置 `"gpuBusy": true`。未测利用率返回 null。
 
 ![在通用 Linux 虚拟机上用 EdgeScope 查看网络发送速率](docs/linux.png)
 

@@ -19,7 +19,7 @@ rockchip 为 null 时使用通用 Linux 视图。启动时从设备树 compatibl
 
 | 字段 | 数据来源与限制 |
 | --- | --- |
-| clocks | /sys/class/devfreq 下的设备名与 cur_freq，Hz 转 MHz。DMC、RKVENC、RKVDEC 等只报时钟。GPU 使用明确的 device/utilisation。 |
+| clocks | /sys/class/devfreq 下的设备名与 cur_freq，Hz 转 MHz。DMC、RKVENC、RKVDEC 等只报时钟。仅在 --gpu-busy 下读取 GPU 的 device/utilisation，默认 busy_pct 为 null。 / GPU utilisation requires --gpu-busy. Missing is null. |
 | npu | /sys/kernel/debug/rknpu/load 提供的单个或分核心百分数。仅接收 0 到 100，未知格式留空。不能用 devfreq/load 直接替代。 |
 | rga_pct、rga_driver | 仅读取可用的 rkrga/load 明确百分数和 driver_version。没有百分数时不推算利用率。 |
 | isp | /proc/rkisp 或 rkisp-virN 文本中 mainpath、selfpath 输出计数、分辨率与累计 frameloss。按节点和通路区分。首样本、分辨率或格式变化、序号或丢帧计数下降时不显示差分帧率。 |

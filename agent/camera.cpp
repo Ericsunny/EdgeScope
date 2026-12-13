@@ -29,9 +29,25 @@ int find_owner(const Options& opt,const Files& fs){
     for (const char* root:{"/sys/fs/cgroup/system.slice/","/sys/fs/cgroup/systemd/system.slice/"}){
         std::istringstream group(fs.read(root+opt.target+"/cgroup.procs"));
         int id=0,found=0;
+        // A scanner fork inherits the supervisor comm until exit. Only
+        // disambiguate a direct child. Socket peer and instance checks still apply.
+        auto parent=[&](int pid) {
+            std::istringstream status(fs.read("/proc/"+std::to_string(pid)+"/status"));
+            string line;
+            while (std::getline(status,line)) {
+                if (line.compare(0,5,"PPid:")) continue;
+                std::istringstream value(line.substr(5));
+                int ppid=0;
+                if (value>>ppid) return ppid;
+            }
+            return 0;
+        };
         while (group>>id) {
             if (id<1 || trim(fs.read("/proc/"+std::to_string(id)+"/comm"))!="camera_service") continue;
-            if (found && id!=found) return 0;
+            if (found && id!=found) {
+                if (parent(id)==found) continue;
+                if (parent(found)!=id) return 0;
+            }
             found=id;
         }
         if (found) return found;
