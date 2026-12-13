@@ -166,3 +166,47 @@ export function compare(a,b,rule=null){
   const verdict=!enough || !finite(regression)?'insufficient':regression>limit?'fail':'pass'
   return {delta,rule,regression,verdict}
 }
+
+// A burst extends its tail while keeping a finite incident size.
+export class FrameWatch {
+  constructor(limit=40,before=8,after=8){
+    check(finite(limit)&&limit>0&&[before,after].every(v=>natural(v)&&v<=256),'异常阈值或窗口无效')
+    Object.assign(this,{limit,before,after,prior:[],active:null})
+  }
+  flush(reason='eof'){
+    const incident=this.active
+    this.active=null
+    if(reason!=='complete' && reason!=='capacity')this.prior=[]
+    return incident?{...incident,stop:reason,truncatedAfter:reason!=='complete'}:null
+  }
+  push(p){
+    const emitted=[]
+    const finish=why=>{const out=this.flush(why);if(out)emitted.push(out)}
+    if(this.last && (p.epoch!==this.last.epoch||p.seq!==this.last.seq+1||p.gap))finish('boundary')
+    this.last=p
+    const trigger=p.interval_ms>this.limit
+    if(trigger&&!this.active){
+      this.active={thresholdMs:this.limit,epoch:p.epoch,first:p.seq,frames:this.prior.slice(),
+        truncatedBefore:this.prior.length<this.before,triggers:[]}
+    }
+    const a=this.active
+    if(a){
+      a.frames.push(p)
+      if(trigger){a.triggers.push(p.seq);this.left=this.after}
+      else this.left--
+      if(!this.left)finish('complete')
+      else if(a.frames.length>=1024)finish('capacity')
+    }
+    this.prior.push(p)
+    if(this.prior.length>this.before)this.prior.shift()
+    return emitted
+  }
+}
+
+export function incidents(data,limit){
+  const watch=new FrameWatch(limit), windows=[]
+  for(const p of data.timeline) windows.push(...watch.push(p))
+  const tail=watch.flush()
+  if(tail)windows.push(tail)
+  return windows
+}

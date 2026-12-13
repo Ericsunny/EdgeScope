@@ -30,3 +30,9 @@ Checks / 验证　Native packet length, identity and v2/v3 tests, web masks 0–
 Load examples/frames.csv in Offline analysis or run `node tools/report.mjs examples/frames.csv`. Device-clock timestamps stay exact until subtraction. No cross-gap completion samples. The historical 3,816-frame S20 recording yielded 3,815 intervals. Frame 2805 took 19.133 ms from DQ to encoder completion, with a 42.391 ms interval since the previous completion. These figures include host work and cannot measure display latency.
 
 在离线分析导入 examples/frames.csv 或用上述命令。使用设备整型时间差，缺口两侧不连线。S20 历史数据 3816 帧得到 3815 个间隔，第 2805 帧出队至编码完成 19.133 ms，完成间隔 42.391 ms。包括应用处理，不代表显示延迟。
+
+## P15 · Capture bounded frame incidents
+
+Offline analysis highlights intervals above a threshold for the selected input. `node tools/report.mjs --watch 40 8 8 < examples/frames.csv` reads a frame stream, emitting NDJSON with eight frames of context on each side where available. Overlaps merge, 1,024 frames cap a burst and boundaries are flagged. The sample triggers on 2805. This needs a supplied CSV stream. The current recorder flushes its file on exit.
+
+离线页可跳到所选输入的异常窗口。示例命令从标准输入读取逐帧记录，按 40 ms 阈值保留前后各 8 帧。已验证 2805 触发、重叠合并、末尾不足、断点和 1024 帧上限。当前录像器退出才刷逐帧文件，未启用实机常驻抓取。

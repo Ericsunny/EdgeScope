@@ -1,6 +1,28 @@
 import {english} from '../web/public/locale.mjs'
 import {readFileSync,statSync} from 'node:fs'
-import {parse,compare} from '../web/public/stats.mjs'
+import {parse,compare,FrameWatch,frameHeader} from '../web/public/stats.mjs'
+import {createInterface} from 'node:readline'
+import {once} from 'node:events'
+
+async function watch(args){
+  const detector=new FrameWatch(...args.map(Number))
+  if(args.length>3) throw Error('Expected threshold, before and after')
+  let header=false,prev=null
+  const emit=async window=>{
+    if(!process.stdout.write(JSON.stringify({schema:'edgescope/incident/1',...window})+'\n'))
+      await once(process.stdout,'drain')
+  }
+  for await(const line of createInterface({input:process.stdin,crlfDelay:Infinity})){
+    if(!header){if(line!==frameHeader)throw Error('Invalid header');header=true;continue}
+    if(line.length>512)throw Error('Frame record too long')
+    const d=parse([frameHeader,prev,line].filter(s=>s!==null).join('\n'))
+    for(const out of detector.push(d.timeline.at(-1)))await emit(out)
+    prev=line
+  }
+  if(!prev)throw Error('Missing frames')
+  const tail=detector.flush()
+  if(tail)await emit(tail)
+}
 
 function read(path) {
   const st=statSync(path)
@@ -9,6 +31,13 @@ function read(path) {
 }
 try {
   const args=process.argv.slice(2)
+  if(args[0]==='--watch')await watch(args.slice(1))
+  else run(args)
+} catch(error) {
+  console.error(english(error.message))
+  process.exitCode=2
+}
+function run(args){
   if (![1,2,4].includes(args.length) || (args.length===4 && args[2]!=='--rule'))
     throw Error('node tools/report.mjs A [B [--rule metric:stat:lower|higher:percent:minSamples]]')
   const A=read(args[0]), B=args[1]?read(args[1]):null
@@ -23,7 +52,4 @@ try {
   console.log(JSON.stringify({schema:'edgescope/report/1',A,B,...result},null,2))
   if (result.verdict==='fail') process.exitCode=1
   if (result.verdict==='insufficient') process.exitCode=3
-} catch(error) {
-  console.error(english(error.message))
-  process.exitCode=2
 }

@@ -1,5 +1,5 @@
 import {T,setupLanguage} from './locale.mjs'
-import {fields,parse,compare,statistics} from './stats.mjs'
+import {fields,parse,compare,statistics,incidents} from './stats.mjs'
 const $=id=>document.getElementById(id)
 const put=(id,text)=>$(id).textContent=text
 const fmt=n=>Number.isFinite(n)?String(+n.toFixed(4)):'—'
@@ -74,7 +74,25 @@ function render(){
   }
   $('save').disabled=false
 }
+function updateIncidents(jump=false){
+  const data=$('source').value==='A'?A:B
+  $('burst').hidden=data?.kind!=='frames'
+  if($('burst').hidden)return
+  const limit=number('deadline')
+  if(!(limit>0)){put('incidentCount',T('异常阈值或窗口无效'));delete data.incidents;return}
+  data.incidents=incidents(data,limit)
+  put('incidentCount',T('异常窗口')+' · '+data.incidents.length)
+  if(jump && data.incidents.length){
+    const p=data.timeline[number('cursor')]
+    const next=data.incidents.find(w=>w.epoch>p.epoch||w.epoch===p.epoch&&w.first>p.seq)??data.incidents[0]
+    $('cursor').value=data.timeline.findIndex(x=>x.epoch===next.epoch&&x.seq===next.first)
+    draw()
+  }
+}
+$('deadline').onchange=()=>updateIncidents()
+$('nextBurst').onclick=()=>updateIncidents(true)
 function changeSource(){
+  updateIncidents()
   const data=$('source').value==='A'?A:B
   $('timePanel').hidden=!data.timeline.length && !(A.timeline.length || B?.timeline.length)
   $('cursor').max=Math.max(0,data.timeline.length-1)

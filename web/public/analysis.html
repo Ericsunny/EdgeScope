@@ -35,6 +35,10 @@
   </section>
   <section class="panel" id="timePanel" hidden>
     <div class="row"><h2 id="traceTitle">时间线</h2><select id="source" aria-label="时间线来源"><option value="A">窗口 A</option><option value="B">窗口 B</option></select></div>
+    <div class="row" id="burst" hidden>
+      <label>完成间隔阈值 ms <input type="number" id="deadline" min="0.01" step="any" value="40"></label>
+      <button id="nextBurst">下一处异常</button><span id="incidentCount" role="status"></span>
+    </div>
     <div id="pick"><input id="cursor" aria-label="选择采样点" type="range" min="0" max="0" value="0"><span id="counter"></span></div>
     <div id="bar"><div id="part"></div></div>
     <div id="legend"></div><p id="info"></p>

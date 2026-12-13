@@ -1,5 +1,9 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "异常阈值或窗口无效": "Invalid incident threshold or context",
+  "完成间隔阈值 ms": "Completion interval threshold ms",
+  "下一处异常": "Next incident",
+  "异常窗口": "Incident windows",
   "帧记录无效": "Invalid frame record",
   "逐帧时间线": "Frame timeline",
   "编码完成间隔 · ms": "Completion interval · ms",
