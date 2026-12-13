@@ -14,4 +14,4 @@ jobs:
           node -e 'const rows=require("fs").readFileSync(process.argv[1],"utf8").trim().split("\n").map(JSON.parse);require("assert")(rows.length===3 && rows.every((s,i)=>s.schema==="edgescope/1" && s.seq===i+1 && (!i || s.mono_ms>rows[i-1].mono_ms)))' "$RUNNER_TEMP/samples"
 
       - run: node --check web/public/app.js
-      - run: node --test web/test.mjs
+      - run: node --test web/test.mjs tests/*.test.mjs

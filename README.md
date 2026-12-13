@@ -2,7 +2,7 @@
 
 Linux 与 Rockchip 边缘设备的轻量监测工具。目标机只运行一个 C++17 进程，按行输出 JSON。无需相机应用、厂商 SDK 或额外的内核模块。
 
-[网页使用和接入设备](web/README.md) · [验收标准](docs/acceptance.md) · [指标口径](docs/metrics.md) · [实测记录](docs/worklog.md)
+[网页使用和接入设备](web/README.md) · [P01–P04](docs/acceptance.md) · [P05–P08](docs/next.md) · [指标口径](docs/metrics.md) · [实测记录](docs/worklog.md)
 
 ![在通用 Linux 虚拟机上用 EdgeScope 查看网络发送速率](docs/linux.png)
 
@@ -38,3 +38,7 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。目标机只运行一个 
 在设备树标识匹配时启用 Rockchip 采集。自动发现 devfreq 频率、RKNPU 专用负载、GPU utilisation、RGA 版本与明确的百分比、RKISP 主副路。没有可读计数器就留空，编码器只报时钟。不会占用视频节点、安装模块或启用探针。
 
 已在 RK3568 上验证部分指标，另有多核 NPU 格式测试。其他 SoC 的真实兼容性需要在相应硬件上验证。
+
+## 按需追踪线程调度
+
+Linux 构建还会生成 `build/edgescope-trace`。例如 `build/edgescope-trace --pid 1234 --trace-ms 500` 在 500 毫秒内订阅该进程现有线程的上下文切换。也可用 --tid 指定单线程。先将 1234 换成自己测试进程的 PID，标准输出写入有足够空间的本机文件。此功能不随普通监控启动。详见[测量边界](docs/metrics.md)。
