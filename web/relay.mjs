@@ -50,7 +50,9 @@ export function profiles(config) {
       const flags=pid===undefined?['--dashboard']:['--supervisor',String(pid)]
       camera=local?[path,...flags]:[...run.slice(0,-1),['exec','nice','-n','10',path,...flags].join(' ')]
     }
-    devices.set(d.id, {id:d.id, label:d.label, run,camera})
+    if (d.labelEn!==undefined && (typeof d.labelEn!=='string' || !d.labelEn.trim() || d.labelEn.length>64))
+      throw Error('Invalid English label')
+    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera})
   }
   return devices
 }

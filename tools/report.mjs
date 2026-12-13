@@ -1,3 +1,4 @@
+import {english} from '../web/public/locale.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {parse,compare} from '../web/public/stats.mjs'
 
@@ -23,6 +24,6 @@ try {
   if (result.verdict==='fail') process.exitCode=1
   if (result.verdict==='insufficient') process.exitCode=3
 } catch(error) {
-  console.error(error.message)
+  console.error(english(error.message))
   process.exitCode=2
 }

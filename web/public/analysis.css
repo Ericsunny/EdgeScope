@@ -10,3 +10,6 @@ input[type=number]{width:84px}input[type=file]{width:100%;font-size:13px;cursor:
 #bar{height:19px;border-radius:6px;background:#8056d7;overflow:hidden}#part{height:100%;background:#0a9888}
 #legend{margin-top:12px;line-height:1.9;overflow-wrap:anywhere}#info{overflow-wrap:anywhere}
 @media(max-width:500px){header .brand{font-size:17px;padding:0}header{font-size:12px}.file{gap:6px}}
+
+#language{margin-left:auto}header a{min-width:0}
+@media(max-width:460px){header{height:auto;min-height:55px;flex-wrap:wrap;gap:8px;padding-block:8px}header .brand{gap:6px}.settings label{display:flex;align-items:center;gap:5px;flex-wrap:wrap}#decision{font-size:13px}}

@@ -6,7 +6,7 @@
 <title>EdgeScope · Linux 性能监测</title>
 <link rel="icon" href="/logo.svg">
 <link rel="stylesheet" href="/style.css">
-<script src="/app.js" defer></script>
+<script src="/app.js" type="module"></script>
 </head>
 <body>
 <aside>
@@ -26,7 +26,7 @@
 <div class="workspace">
   <header>
     <label class="picker"><i data-icon="device"></i><select id="device" aria-label="选择设备"></select><i data-icon="down"></i></label>
-    <div class="live"><b id="signal"></b><span id="status" role="status">正在连接</span><time id="now">--:--:--</time></div>
+    <div class="live"><button id="language" type="button">English</button><b id="signal"></b><span id="status" role="status">正在连接</span><time id="now">--:--:--</time></div>
   </header>
   <main>
     <div class="headline">

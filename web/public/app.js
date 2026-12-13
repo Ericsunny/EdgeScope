@@ -1,4 +1,4 @@
-'use strict'
+import {lang,T,setupLanguage} from './locale.mjs'
 const $ = id => document.getElementById(id)
 const icons = {
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -22,7 +22,7 @@ const mhz=v=>format(v,0,' MHz')
 const mib=v=>format(finite(v)?v/1024:null,1,' MiB')
 const gib=v=>format(finite(v)?v/1048576:null,2,' GiB')
 const speed=v=>!finite(v)?'—':v>=1048576?format(v/1048576,2,' MiB/s'):format(v/1024,1,' KiB/s')
-const clock=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
+const clock=t=>new Date(t).toLocaleTimeString(lang==='en'?'en-GB':'zh-CN',{hour12:false})
 const put=(id,value)=>{
   const el=$(id)
   if (el.textContent!==String(value)) el.textContent=value
@@ -61,7 +61,7 @@ function setupCards(list) {
     const button=element('button',undefined,'card')
     button.dataset.key=k
     button.style.setProperty('--tone',color)
-    button.innerHTML='<span class="label"><span class="badge">'+icon(symbol)+'</span>'+title+'</span>'+
+    button.innerHTML='<span class="label"><span class="badge">'+icon(symbol)+'</span>'+T(title)+'</span>'+
       '<span class="value"><span id="value-'+k+'"></span><small id="unit-'+k+'"></small></span>'+
       '<canvas class="spark" id="spark-'+k+'" aria-hidden="true"></canvas><span class="detail" id="detail-'+k+'"></span>'
     button.onclick=()=>{selected=k;hover=null;render()}
@@ -102,7 +102,7 @@ function chart(metric,small) {
   const x=t=>right-(last-t)*(right-left)/duration
   const y=v=>bottom-(bottom-top)*(v-min)/(max-min)
   if(!small) {
-    put('plotTitle',metrics[metric][0]+'趋势 · '+unit)
+    put('plotTitle',T(metrics[metric][0])+T('趋势 · ')+unit)
     $('blank').hidden=!!values.length
     c.fillStyle='#718397'
     c.font='11px system-ui'
@@ -123,8 +123,8 @@ function chart(metric,small) {
     }
     const sorted=[...values].sort((a,b)=>a-b)
     const mean=values.reduce((sum,v)=>sum+v,0)/values.length
-    put('summary',values.length?'均值 '+format(mean,2)+'　·　采样 P95 '+format(sorted[Math.ceil(.95*sorted.length)-1],2)+
-      '　·　最大 '+format(high,2)+'　·　'+values.length+' 个有效点':'暂无趋势数据')
+    put('summary',values.length?T('均值 ')+format(mean,2)+T('　·　采样 P95 ')+format(sorted[Math.ceil(.95*sorted.length)-1],2)+
+      T('　·　最大 ')+format(high,2)+'　·　'+values.length+T(' 个有效点'):T('暂无趋势数据'))
   }
   const gradient=c.createLinearGradient(0,0,0,bottom)
   gradient.addColorStop(0,color+'40')
@@ -166,7 +166,7 @@ function chart(metric,small) {
     const p=data.reduce((a,b)=>Math.abs(x(a.at)-hover)<Math.abs(x(b.at)-hover)?a:b)
     c.fillStyle=color+'80'
     c.fillRect(x(p.at),top,1,bottom-top)
-    put('tip',clock(p.at)+'\n'+metrics[metric][0]+'  '+format(p[metric],2,' '+unit))
+    put('tip',clock(p.at)+'\n'+T(metrics[metric][0])+'  '+format(p[metric],2,' '+unit))
     tip.hidden=false
     tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(p.at)+10))+'px'
   }
@@ -193,7 +193,7 @@ function facts(id,pairs) {
     return row
   }))
 }
-function table(id,titles,items,msg='没有可用数据') {
+function table(id,titles,items,msg=T('没有可用数据')) {
   if(!items.length) return $(id).replaceChildren(element('div',msg,'empty'))
   let root=$(id).querySelector('table')
   if (!root || root.dataset.titles!==titles.join()) {
@@ -222,43 +222,43 @@ function table(id,titles,items,msg='没有可用数据') {
 }
 function displayTasks(l,compact) {
   const t=l?.target
-  const reason=!t?'等待设备连接':t.status==='disabled'?'未选择进程。可在本机设备配置中设置 target。':
-    '目标不存在或当前用户无权读取'
+  const reason=!t?T('等待设备连接'):t.status==='disabled'?T('未选择进程。可在本机设备配置中设置 target。'):
+    T('目标不存在或当前用户无权读取')
   const list=t?.items??[]
   const proc=list.find(x=>sessionKey(x.process)===processKey)??list[0]
   if(compact) {
-    table('overviewTasks',['进程','PID','CPU','RSS','线程'],list.slice(0,6).map(({process:p,threads})=>
+    table('overviewTasks',[T('进程'),'PID','CPU','RSS',T('线程')],list.slice(0,6).map(({process:p,threads})=>
       [p,p.pid,pct(p.cpu_pct),mib(p.rss_kib),threads.length]),reason)
     return
   }
   if(proc) processKey=sessionKey(proc.process)
-  put('filter',t?.by?t.by+' · '+t.value+(t.truncated?' · 已达显示上限':''):'未设置目标')
-  table('processes',['进程','PID','状态','CPU','RSS','次缺页/s','主缺页/s','所列线程'],
+  put('filter',t?.by?t.by+' · '+t.value+(t.truncated?T(' · 已达显示上限'):''):T('未设置目标'))
+  table('processes',[T('进程'),'PID',T('状态'),'CPU','RSS',T('次缺页/s'),T('主缺页/s'),T('所列线程')],
     list.map(({process:p,threads})=>[p,p.pid,p.state,pct(p.cpu_pct),mib(p.rss_kib),
       format(p.minor_faults_s),format(p.major_faults_s),threads.length]),reason)
   put('parent',proc?proc.process.name+' · PID '+proc.process.pid:'—')
-  table('threads',['线程','TID','状态','CPU','运行 ms/s','就绪等待 ms/s'],
+  table('threads',[T('线程'),'TID',T('状态'),'CPU',T('运行 ms/s'),T('就绪等待 ms/s')],
     (proc?.threads??[]).map(t=>[t.name,t.tid,t.state,pct(t.cpu_pct),format(t.running_ms_s,2),
       format(t.runnable_wait_ms_s,2)]))
 }
 function hardware(l,r) {
   const mem=l?.memory
-  facts('memory',[['总内存','MemTotal'],['可用内存','MemAvailable'],['页缓存','Cached'],
-    ['脏页','Dirty'],['正在回写','Writeback'],['可用交换空间','SwapFree']]
+  facts('memory',[[T('总内存'),'MemTotal'],[T('可用内存'),'MemAvailable'],[T('页缓存'),'Cached'],
+    [T('脏页'),'Dirty'],[T('正在回写'),'Writeback'],[T('可用交换空间'),'SwapFree']]
     .map(([label,k])=>[label,mib(mem?.[k+'_kib'])]))
-  facts('thermal',l?.thermal.length?l.thermal.map(t=>[t.name,format(t.celsius,1,' °C')]):[['可用温区','—']])
-  put('model',r?r.soc.toUpperCase():'通用 Linux')
+  facts('thermal',l?.thermal.length?l.thermal.map(t=>[t.name,format(t.celsius,1,' °C')]):[[T('可用温区'),'—']])
+  put('model',r?r.soc.toUpperCase():T('通用 Linux'))
   const components=(r?.clocks??[]).map(c=>[c.kind.toUpperCase(),c.name,mhz(c.mhz),pct(c.busy_pct)])
   if(r) {
-    for(const n of r.npu) components.push(['NPU 负载',n.id,'—',pct(n.pct)])
-    components.push(['RGA',r.rga_driver??'未报告版本','—',pct(r.rga_pct)])
+    for(const n of r.npu) components.push([T('NPU 负载'),n.id,'—',pct(n.pct)])
+    components.push(['RGA',r.rga_driver??T('未报告版本'),'—',pct(r.rga_pct)])
   }
-  table('devices',['模块','设备 / 来源','当前频率','利用率'],components,'未发现 Rockchip 设备树标识')
-  put('hwNotes','时钟不代表硬件忙碌度。驱动未暴露、无权限或格式不支持时显示 —。')
-  table('isp',['通道','节点','尺寸','格式','帧率','累计帧','累计丢帧'],(r?.isp??[]).map(item=>
+  table('devices',[T('模块'),T('设备 / 来源'),T('当前频率'),T('利用率')],components,T('未发现 Rockchip 设备树标识'))
+  put('hwNotes',T('时钟不代表硬件忙碌度。驱动未暴露、无权限或格式不支持时显示 —。'))
+  table('isp',[T('通道'),T('节点'),T('尺寸'),T('格式'),T('帧率'),T('累计帧'),T('累计丢帧')],(r?.isp??[]).map(item=>
     [item.name,item.node,item.size,item.format,format(item.fps,2),item.frames,item.loss]))
-  table('disks',['设备','读取','写入'],(l?.disks??[]).map(d=>[d.name,speed(d.read_Bps),speed(d.write_Bps)]))
-  table('net',['网卡','接收','发送'],(l?.network??[]).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
+  table('disks',[T('设备'),T('读取'),T('写入')],(l?.disks??[]).map(d=>[d.name,speed(d.read_Bps),speed(d.write_Bps)]))
+  table('net',[T('网卡'),T('接收'),T('发送')],(l?.network??[]).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
 }
 
 function cameraDetails(c) {
@@ -266,19 +266,19 @@ function cameraDetails(c) {
   if (!c) return
   const text=n=>finite(n)?String(n):'—'
   const ms=n=>format(n,2,' ms')
-  const label={waiting:'等待业务快照',stalled:'快照超时',invalid:'数据不兼容',offline:'业务源已断开'}
-  put('camState',c.state==='live'?'PID '+c.pid+' · 快照 '+c.serial:label[c.state])
-  facts('detection',[['源帧 → 就绪',ms(c.ready)],['就绪 → 接受',ms(c.lag)],['接收 / 接受',text(c.received)+' / '+text(c.accepted)],
-    ['超龄拒绝',text(c.stale)],['阳性',text(c.positive)],['主路序号缺口',text(c.gaps)]])
-  facts('recording',[['预录',c.preroll==null?'—':c.preroll?'已就绪':'未就绪'],
-    ['RTSP 客户 / 滞后包',text(c.clients)+' / '+text(c.lagPackets)],['预览跳过',text(c.skipped)],
-    ['可用空间',format(c.free,0,' MiB')],['写入中',c.busy==null?'—':c.busy?'是':'否'],
-    ['队列峰值',finite(c.peak)?format(c.peak/1024,1,' KiB'):'—']])
-  facts('delivery',[['封段 / 失败',text(c.sealed)+' / '+text(c.failed)],['交付 / 待交付',text(c.delivery)+' / '+text(c.pending)],
-    ['交付错误 / 重试',text(c.errors)+' / '+text(c.retries)],['拒绝开段',text(c.refused)],
-    ['编码 / 归还失败',text(c.encoder)+' / '+text(c.returns)],['恢复次数',text(c.recovery)]])
-  put('camNote',c.state==='live'?'结果年龄取最近一次有效接受的快照，速率按业务时间差分。分段探针未由本工具启动。':
-    '相机业务暂无有效数据。系统与硬件采集独立运行。')
+  const label={waiting:T('等待业务快照'),stalled:T('快照超时'),invalid:T('数据不兼容'),offline:T('业务源已断开')}
+  put('camState',c.state==='live'?'PID '+c.pid+T(' · 快照 ')+c.serial:label[c.state])
+  facts('detection',[[T('源帧 → 就绪'),ms(c.ready)],[T('就绪 → 接受'),ms(c.lag)],[T('接收 / 接受'),text(c.received)+' / '+text(c.accepted)],
+    [T('超龄拒绝'),text(c.stale)],[T('阳性'),text(c.positive)],[T('主路序号缺口'),text(c.gaps)]])
+  facts('recording',[[T('预录'),c.preroll==null?'—':c.preroll?T('已就绪'):T('未就绪')],
+    [T('RTSP 客户 / 滞后包'),text(c.clients)+' / '+text(c.lagPackets)],[T('预览跳过'),text(c.skipped)],
+    [T('可用空间'),format(c.free,0,' MiB')],[T('写入中'),c.busy==null?'—':c.busy?T('是'):T('否')],
+    [T('队列峰值'),finite(c.peak)?format(c.peak/1024,1,' KiB'):'—']])
+  facts('delivery',[[T('封段 / 失败'),text(c.sealed)+' / '+text(c.failed)],[T('交付 / 待交付'),text(c.delivery)+' / '+text(c.pending)],
+    [T('交付错误 / 重试'),text(c.errors)+' / '+text(c.retries)],[T('拒绝开段'),text(c.refused)],
+    [T('编码 / 归还失败'),text(c.encoder)+' / '+text(c.returns)],[T('恢复次数'),text(c.recovery)]])
+  put('camNote',c.state==='live'?T('结果年龄取最近一次有效接受的快照，速率按业务时间差分。分段探针未由本工具启动。'):
+    T('相机业务暂无有效数据。系统与硬件采集独立运行。'))
 }
 
 function overview(l,r,current) {
@@ -290,11 +290,11 @@ function overview(l,r,current) {
   if(l) setupCards(['cpu','ram',r?'npu':'rx',l.thermal.length?'temp':'tx',...(c?['fps','hz','age','queue']:[])])
   else if(!keys.length) setupCards(['cpu','ram','rx','tx'])
   const meta={
-    fps:'完成帧 · '+format(c?.seconds,1,' 秒窗口'),hz:'已接受结果 / 秒',age:'源帧 → 主进程接受',queue:'已入队的有效载荷',
-    cpu:cores.length+' 个逻辑核', ram:gib(mem?.MemAvailable_kib)+' 可用',
-    temp:(l?.thermal??[]).find(t=>t.celsius===current?.temp)?.name??'温区未报告',
-    npu:freq('npu')+(r?.npu?.length>1?' · 最忙核心':''),
-    rx:'网卡合计 · 排除回环',tx:'网卡合计 · 排除回环'
+    fps:T('完成帧 · ')+format(c?.seconds,1,T(' 秒窗口')),hz:T('已接受结果 / 秒'),age:T('源帧 → 主进程接受'),queue:T('已入队的有效载荷'),
+    cpu:cores.length+T(' 个逻辑核'), ram:gib(mem?.MemAvailable_kib)+T(' 可用'),
+    temp:(l?.thermal??[]).find(t=>t.celsius===current?.temp)?.name??T('温区未报告'),
+    npu:freq('npu')+(r?.npu?.length>1?T(' · 最忙核心'):''),
+    rx:T('网卡合计 · 排除回环'),tx:T('网卡合计 · 排除回环')
   }
   for(const b of $('cards').children){
     const key=b.dataset.key
@@ -303,9 +303,9 @@ function overview(l,r,current) {
     if((unit==='KiB/s' || unit==='KiB') && val>=1024){val/=1024;unit=unit.replace('KiB','MiB')}
     put('value-'+key,format(val))
     put('unit-'+key,unit)
-    put('detail-'+key,l?meta[key]:'等待设备采样')
+    put('detail-'+key,l?meta[key]:T('等待设备采样'))
   }
-  put('count',cores.length?cores.length+' 核':'—')
+  put('count',cores.length?cores.length+T(' 核'):'—')
   const list=$('coreRows')
   if(list.children.length!==cores.length) {
     list.replaceChildren(...cores.map(()=>{
@@ -322,20 +322,20 @@ function overview(l,r,current) {
     v.textContent=pct(core.busy_pct)
     f.textContent=mhz(core.mhz)
   })
-  facts('socRows',r?[['GPU 频率',freq('gpu')],['DMC 频率',freq('dmc')],['RGA 负载',pct(r.rga_pct)]]:
-    [['上下文切换',format(l?.switches_s,0,' /s')],['可用内存',gib(mem?.MemAvailable_kib)],['脏页',mib(mem?.Dirty_kib)]])
+  facts('socRows',r?[[T('GPU 频率'),freq('gpu')],[T('DMC 频率'),freq('dmc')],[T('RGA 负载'),pct(r.rga_pct)]]:
+    [[T('上下文切换'),format(l?.switches_s,0,' /s')],[T('可用内存'),gib(mem?.MemAvailable_kib)],[T('脏页'),mib(mem?.Dirty_kib)]])
   displayTasks(l,true)
   const isp=r?.isp??[]
-  put('pathHeading',isp.length?'ISP 输出':'网络吞吐')
+  put('pathHeading',isp.length?T('ISP 输出'):T('网络吞吐'))
   if (isp.length) {
     $('paths').replaceChildren(...isp.map(item=>{
       const row=element('div',undefined,'path'), a=element('div'), b=element('div')
       a.append(element('b',item.name.replace('rkisp_','')),element('span',item.size+' · '+item.format))
-      b.append(element('b',format(item.fps,1,' fps')),element('span','累计丢帧 '+item.loss))
+      b.append(element('b',format(item.fps,1,' fps')),element('span',T('累计丢帧 ')+item.loss))
       row.append(a,b)
       return row
     }))
-  } else table('paths',['网卡','接收','发送'],(l?.network??[]).filter(n=>n.name!=='lo').slice(0,4).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
+  } else table('paths',[T('网卡'),T('接收'),T('发送')],(l?.network??[]).filter(n=>n.name!=='lo').slice(0,4).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
   draw()
 }
 
@@ -346,17 +346,17 @@ function render() {
   const section=page()
   const profile=$('device').selectedOptions[0]?.textContent??'—'
   put('node',profile)
-  put('kernel',s?'Linux '+s.host.kernel:'等待连接')
+  put('kernel',s?'Linux '+s.host.kernel:T('等待连接'))
   put('arch',s?.host.arch??'')
   const label=[r?.soc.toUpperCase(),s?.host.arch,s?'Linux '+s.host.kernel:null,
     l?.target.value||null].filter(Boolean)
-  put('subtitle',label.join('  ·  ')||'当前没有实时样本')
-  put('status',state==='offline'?'连接中断':!live?'正在连接':frozen?'已暂停':'实时更新')
+  put('subtitle',label.join('  ·  ')||T('当前没有实时样本'))
+  put('status',state==='offline'?T('连接中断'):!live?T('正在连接'):frozen?T('已暂停'):T('实时更新'))
   put('now',s && latest?clock(latest.at):'--:--:--')
   $('signal').className=state==='offline'?'off':live&&!frozen?'on':''
   $('notice').hidden=state!=='offline'
-  put('notice',frozen?'采集已断开，当前显示暂停时的历史快照。正在重连。':
-    '连接中断，正在重试。历史曲线已保留。请检查 SSH 别名和采集器路径。')
+  put('notice',frozen?T('采集已断开，当前显示暂停时的历史快照。正在重连。'):
+    T('连接中断，正在重试。历史曲线已保留。请检查 SSH 别名和采集器路径。'))
   $('pause').disabled=!live && !frozen
   $('export').disabled=!data.rows.length
   if(section==='tasks') displayTasks(l,false)
@@ -374,7 +374,7 @@ function navigate(){
   render()
 }
 function pauseLabel() {
-  $('pause').innerHTML=frozen?icon('play')+'继续刷新':icon('pause')+'暂停刷新'
+  $('pause').innerHTML=frozen?icon('play')+T('继续刷新'):icon('pause')+T('暂停刷新')
 }
 $('pause').onclick=()=>{
   frozen=frozen?null:{sample,rows:rows.slice()}
@@ -442,8 +442,23 @@ setInterval(()=>{
 },1000)
 $('device').onchange=connect
 window.addEventListener('hashchange',navigate)
+let inventory=[]
+function renameDevices(){
+  for(const option of $('device').options) {
+    const data=inventory.find(d=>d.id===option.value)
+    option.textContent=lang==='en' ? data.labelEn || data.label : data.label
+  }
+}
+setupLanguage(()=>{
+  keys=[]
+  renameDevices()
+  pauseLabel()
+  navigate()
+})
 navigate()
 fetch('/devices').then(resp=>resp.json()).then(devices=>{
+  inventory=devices
   for(const d of devices) $('device').add(new Option(d.label,d.id))
+  renameDevices()
   connect()
 }).catch(()=>{state='offline';render()})

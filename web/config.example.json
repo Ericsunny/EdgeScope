@@ -3,6 +3,7 @@
     {
       "id": "board",
       "label": "边缘设备 A",
+      "labelEn": "Edge device A",
       "ssh": "my-board",
       "binary": "/opt/edgescope/edgescope",
       "target": { "unit": "example.service" }
@@ -10,6 +11,7 @@
     {
       "id": "lab",
       "label": "Linux 开发机",
+      "labelEn": "Linux workstation",
       "ssh": "my-linux",
       "binary": "/opt/edgescope/edgescope"
     }

@@ -1,54 +1,49 @@
 # EdgeScope
 
-Linux 与 Rockchip 边缘设备的轻量监测工具。目标机只运行一个 C++17 进程，按行输出 JSON。无需相机应用、厂商 SDK 或额外的内核模块。
+English · [简体中文](README.zh-CN.md) · [Build and test results](https://github.com/Ericsunny/EdgeScope/actions)
 
-[网页使用和接入设备](web/README.md) · [P01–P04](docs/acceptance.md) · [P05–P08](docs/next.md) · [指标口径](docs/metrics.md) · [实测记录](docs/worklog.md)
+EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector on its own, or stream samples over SSH to a dashboard on your workstation. A separate scheduler tracer and an offline comparison tool help investigate latency.
 
-![在通用 Linux 虚拟机上用 EdgeScope 查看网络发送速率](docs/linux.png)
+![EdgeScope monitoring network traffic on a Linux virtual machine](docs/linux-en.png)
 
-## 快速开始
+## Quick start
 
-在 Linux 设备或开发机的仓库根目录运行 `make`，用本机 C++17 编译器构建 `build/edgescope`。在交叉编译环境中，通过 `CXX` 指定目标工具链的 g++，并选择独立的 `BUILD` 目录。
+On a Linux machine with a C++17 compiler and Make, run these commands in the repository root.
 
-`./build/edgescope --count 3` 每秒输出一行，共三行。第一份样本用于建立差分基线。省略次数会持续运行，可按 Ctrl+C 停止。
+```sh
+make
+./build/edgescope --count 3
+node web/server.mjs
+```
 
-`make test` 运行本机单元测试。代码不需要 sudo，运行账号能读取的系统节点决定可用指标。不要为了得到缺失读数而开放调试接口。
+The first command builds the tools. The second prints three JSON records at 1 Hz. The first record establishes a baseline for rates. The third starts the optional dashboard with the local collector. Open the [English dashboard](http://127.0.0.1:18369/?lang=en) or the [Chinese dashboard](http://127.0.0.1:18369/?lang=zh-CN). Use the language switch to change the browser preference.
 
-在已构建的 Linux 本机运行 `node web/server.mjs`，再打开 [本机看板](http://127.0.0.1:18369/)。Windows 上可用 OpenSSH 从远程 Linux 设备取数，参阅[接入说明](web/README.md)。网页端用 Node.js 22 或更高版本及浏览器，不需要 npm 安装依赖。
+The gateway uses Node.js 22 or newer and built-in modules only. No Node runtime, camera software, vendor SDK or listening port is required on a remote target. See the [English setup guide](docs/guide.md) for cross-compilation, SSH, monitoring and analysis.
 
-## 数据路径
+## What you can measure
 
-1. 目标机上的 `agent/main.cpp` 每秒采样。通用 Linux 数据来自 `agent/system.cpp`，Rockchip 扩展在 `agent/rockchip.cpp`。可直接将标准输出交给其他程序。
-2. 开发机上的 `web/relay.mjs` 按配置启动本机进程或 SSH 子进程，校验样本并维护有界的内存历史。相同设备配置下的浏览器标签页共用采集进程。
-3. `web/server.mjs` 通过本机 HTTP 和 SSE 推送，`web/public/` 显示概览、进程与线程、硬件与 I/O。浏览器关闭后按需释放采集器。目标设备无需开放新的监听端口。
+| Layer | Measurements | Boundary |
+| --- | --- | --- |
+| Linux | CPU by core, clock speed, memory, temperatures, network and disk rates | Missing counters stay empty. System CPU uses all cores as the denominator. |
+| Processes | CPU, resident memory, faults, per-thread runtime and runnable wait | One logical core is 100% for a process. Runnable wait excludes I/O blocking. |
+| Rockchip | NPU utilization, GPU load, memory and codec clocks, ISP output rates and driver losses | Availability depends on the kernel and permissions. A clock rate cannot establish utilization. |
+| Optional camera source | Accepted results, age breakdown, queue depth, pre-roll, RTSP and errors | Requires a compatible S21 or S22 version 2 monitor on the same host. |
+| Scheduler | Per-thread switch events and complete on-CPU and off-CPU intervals | Explicit opt-in with a duration. Requires kernel perf access. |
 
-## 选择观察对象
+Select one target with `--pid 1234`, `--tid 1235`, `--name sleep` or `--unit example.service`. Without a selector the collector only reads system and hardware metrics. The default interval is one second. `--interval-ms` accepts 250 to 60000. Press Ctrl+C to stop.
 
-| 选项 | 含义 |
-| --- | --- |
-| `--pid 1234` | 进程及其线程。将 1234 换成实际进程号。 |
-| `--tid 1235` | 先定位线程组，再仅列出该线程及所属进程。 |
-| `--name sleep` | 精确匹配 Linux comm，内核可能截短长名称。 |
-| `--unit example.service` | 读取 system.slice 下的 cgroup.procs，支持常见 v2 和 v1 systemd 目录。 |
+## Investigate a delay
 
-一次只用一种选择器，省略时只看系统。服务按直接成员读取，嵌套子组不递归。每次输出最多 32 个进程和合计 256 个线程，超限标记 truncated。目标消失或无权限时仍有系统样本。
+1. Open the dashboard and select a process. Compare actual CPU time with runnable wait.
+2. On an authorized test machine, run `build/edgescope-trace --pid 1234 --trace-ms 500 > switches.ndjson` with your own test PID. The tracer subscribes to existing threads for half a second and releases its per-task descriptors on exit.
+3. Open [offline analysis](http://127.0.0.1:18369/analysis.html?lang=en) to inspect the trace or compare two dashboard CSV files. The analysis page reads files in your browser and never starts a collector.
 
-## Rockchip 自动发现
+For a reproducible CLI example, run `node tools/report.mjs examples/a.csv examples/b.csv`. Add `--rule age_ms:p95:lower:5:3` to test a regression threshold. These synthetic samples deliberately raise P95 from 40 to 45 ms, so this rule returns exit code 1. Sample percentiles describe the exported snapshots, not all frames processed by an application.
 
-在设备树标识匹配时启用 Rockchip 采集。自动发现 devfreq 频率、RKNPU 专用负载、GPU utilisation、RGA 版本与明确的百分比、RKISP 主副路。没有可读计数器就留空，编码器只报时钟。不会占用视频节点、安装模块或启用探针。
+## Architecture and validation
 
-已在 RK3568 上验证部分指标，另有多核 NPU 格式测试。其他 SoC 的真实兼容性需要在相应硬件上验证。
+The agent reads procfs and sysfs, then emits newline-delimited JSON. The workstation gateway shares a collector across tabs, keeps up to 15 minutes of summary data in memory and delivers server-sent events to the browser. Closing the last tab releases that profile after a two-second grace period. Optional adapters have independent failure handling.
 
-## 按需追踪线程调度
+Run `make test` on Linux, then `node --test web/test.mjs tests/*.test.mjs` to exercise the gateway, adapters, trace handling and comparison rules. Perf access may be unavailable in CI. The live scheduler checks ran separately on a Linux VM.
 
-Linux 构建还会生成 `build/edgescope-trace`。例如 `build/edgescope-trace --pid 1234 --trace-ms 500` 在 500 毫秒内订阅该进程现有线程的上下文切换。也可用 --tid 指定单线程。先将 1234 换成自己测试进程的 PID，标准输出写入有足够空间的本机文件。此功能不随普通监控启动。详见[测量边界](docs/metrics.md)。
-
-## 可选相机适配
-
-可在本地设备配置中添加已有的 S21 或 S22 v2 快照源。页面将额外显示主路速率、检测时效、预录、事件写入、交付、RTSP 和错误计数。未配置时只采集通用指标。[接入方法](web/README.md)
-
-## 离线分析
-
-在网关运行时打开[离线分析页](http://127.0.0.1:18369/analysis.html)。可读一份看板 CSV 或一份完整的调度事件 NDJSON，再选同类记录对照。文件在本地浏览器解析。
-
-`node tools/report.mjs examples/a.csv examples/b.csv --rule age_ms:p95:lower:5:3` 用两组教学数据验证回退判定。每组至少 3 点，年龄 P95 越低越好，最多回退 5%。示例从 40 增到 45 ms，超限返回 1。省略规则只输出 JSON 报告。[统计说明](docs/metrics.md)
+Tested on x86_64 Linux and an RK3568 target. Multi-core NPU data has parser coverage only. No RK3588 hardware result is claimed. See the [measurement guide](docs/guide.md) and detailed Chinese records for [P01–P04](docs/acceptance.md), [P05–P08](docs/next.md), [metrics](docs/metrics.md) and [verification](docs/worklog.md).

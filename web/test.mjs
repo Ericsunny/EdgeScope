@@ -152,6 +152,10 @@ test('HTTP is read only, keeps profile paths private and rejects unknown hosts a
   try{
     assert.deepEqual(await get('/devices'),[200,'[{"id":"test","label":"Example"}]'])
     assert.equal((await get('/'))[0],200)
+    assert.equal((await get('/?lang=en'))[0],200)
+    assert.equal((await get('/analysis.html?lang=zh-CN'))[0],200)
+    assert.equal((await get('/?lang=en&command=x'))[0],404)
+    assert.equal((await get('/stream/test?lang=en'))[0],404)
     assert.equal((await get('/',{Host:'different'}))[0],403)
     assert.equal((await get('/devices',{Origin:'https://different.example'}))[0],403)
     assert.equal((await get('/stream/test',{'Sec-Fetch-Site':'cross-site'}))[0],403)

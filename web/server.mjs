@@ -10,11 +10,11 @@ const host = address+':'+port
 const origin = 'http://'+host
 
 export function createMonitor(devices, factory=profile=>new Relay(profile)) {
-  const inventory = JSON.stringify([...devices.values()].map(({id,label})=>({id,label})))
+  const inventory = JSON.stringify([...devices.values()].map(({id,label,labelEn})=>({id,label,labelEn})))
   const relays = new Map([...devices].map(([id,d])=>[id,factory(d)]))
   const assets = new Map()
   for (const [name,mime] of [['index.html','text/html'],['style.css','text/css'],
-      ['app.js','text/javascript'],['logo.svg','image/svg+xml'],
+      ['locale.mjs','text/javascript'],['app.js','text/javascript'],['logo.svg','image/svg+xml'],
       ['analysis.html','text/html'],['analysis.mjs','text/javascript'],
       ['stats.mjs','text/javascript'],['analysis.css','text/css']]) {
     const file = readFileSync(new URL('./public/'+name,import.meta.url))
@@ -32,10 +32,11 @@ export function createMonitor(devices, factory=profile=>new Relay(profile)) {
     const h=req.headers
     if (h.host!==host || (h.origin && h.origin!==origin)) return reply(403)
     if (req.method!=='GET') return reply(405)
+    const page=req.url.replace(/^(\/|\/analysis\.html)\?lang=(?:en|zh-CN)$/, '$1')
     if (['cross-site','same-site'].includes(h['sec-fetch-site']) &&
-        !(req.url==='/' && h['sec-fetch-mode']==='navigate')) return reply(403)
+        !(['/', '/analysis.html'].includes(page) && h['sec-fetch-mode']==='navigate')) return reply(403)
     if (req.url==='/devices') return reply(200,inventory,'application/json')
-    const asset=assets.get(req.url)
+    const asset=assets.get(page)
     if (asset) return reply(200,asset.file,asset.mime)
     const match=/^\/stream\/([A-Za-z0-9._-]+)$/.exec(req.url)
     const relay=match && relays.get(match[1])
