@@ -69,6 +69,7 @@ struct Options {
     int interval = 1000;
     int count = 0;
     bool pipe = false;
+    bool camera = false;
     string selector;
     string target;
 };

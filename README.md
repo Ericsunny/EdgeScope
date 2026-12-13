@@ -27,7 +27,7 @@ The gateway uses Node.js 22 or newer and built-in modules only. No Node runtime,
 | Linux | CPU by core, clock speed, memory, temperatures, network and disk rates | Missing counters stay empty. System CPU uses all cores as the denominator. |
 | Processes | CPU, resident memory, faults, per-thread runtime and runnable wait | One logical core is 100% for a process. Runnable wait excludes I/O blocking. |
 | Rockchip | NPU utilization, GPU load, memory and codec clocks, ISP output rates and driver losses | Availability depends on the kernel and permissions. A clock rate cannot establish utilization. |
-| Optional camera source | Accepted results, age breakdown, queue depth, pre-roll, RTSP and errors | Requires a compatible S21 or S22 version 2 monitor on the same host. |
+| Optional camera source | Accepted results, age breakdown, queue depth, pre-roll, RTSP and errors | Use the native local v2 reader or an optional external monitor. |
 | Scheduler | Per-thread switch events and complete on-CPU and off-CPU intervals | Explicit opt-in with a duration. Requires kernel perf access. |
 
 Select one target with `--pid 1234`, `--tid 1235`, `--name sleep` or `--unit example.service`. Without a selector the collector only reads system and hardware metrics. The default interval is one second. `--interval-ms` accepts 250 to 60000. Press Ctrl+C to stop.
@@ -57,3 +57,7 @@ Use `make install PREFIX="$HOME/.local/edgescope"` to stage the two native tools
 See [P09–P13 acceptance and results](docs/migration.md). Both language editions use identical wire fields and measurement rules.
 
 The offline analyzer also accepts legacy S22 CSV. It maps completed_fps to processing and preserves main_fps as the ISP rate. It never invents missing timestamps or session identifiers.
+
+### Native camera input
+
+With a compatible Linux camera supervisor, set `"camera":"native"` and `"target":{"unit":"example.service"}` in a device profile. Or run `build/edgescope --unit example.service --camera --count 3` on the device. Use the actual service name. A supervisor PID can replace the unit. The selected account must match the local publisher. The collector checks the peer and v2 layout, and keeps sampling the host when camera data is unavailable. This path needs only one SSH stream. Legacy profiles remain supported.

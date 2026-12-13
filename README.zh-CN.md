@@ -49,7 +49,7 @@ Linux 构建还会生成 `build/edgescope-trace`。例如 `build/edgescope-trace
 
 ## 可选相机适配
 
-可在本地设备配置中添加已有的 S21 或 S22 v2 快照源。页面将额外显示主路速率、检测时效、预录、事件写入、交付、RTSP 和错误计数。未配置时只采集通用指标。[接入方法](web/README.md)
+可直接读取 v2 状态，也可配置 S21 或 S22 兼容快照源。页面将额外显示主路速率、检测时效、预录、事件写入、交付、RTSP 和错误计数。未配置时只采集通用指标。[接入方法](web/README.md)
 
 ## 离线分析
 
@@ -68,3 +68,7 @@ Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将�
 参见 [P09–P13 判据与结果](docs/migration.md)。两个语言版本共用采样协议和统计口径。
 
 离线分析兼容旧 S22 CSV，将 completed_fps 映射为处理速率，main_fps 单独保留为 ISP 采集速率。缺失的时间戳和会话不会被补造。
+
+### 原生相机输入
+
+在设备配置设置 `"camera":"native"` 和 `"target":{"unit":"example.service"}`，也可在设备上运行 `build/edgescope --unit example.service --camera --count 3`。将示例替换为实际单元名，也可指定监督器 PID。运行用户需与发布方相同。校验同机对端和 v2 布局，业务不可用时仍采系统数据。原生适配仅用一条 SSH 流，旧配置仍可用。

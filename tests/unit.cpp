@@ -1,4 +1,7 @@
 #include "core.hpp"
+#include "camera.hpp"
+#include <sys/socket.h>
+#include <time.h>
 #include "system.hpp"
 #include "rockchip.hpp"
 #include <filesystem>
@@ -111,7 +114,47 @@ static void hardware_metrics() {
     std::cout<<"PASS generic Linux fallback, multi-core NPU fixture, unknown loads, ISP resets\n";
 }
 
+static void camera_checks(){
+    using namespace edge::camera;
+    const int owner=getpid();
+    timespec t{};
+    clock_gettime(CLOCK_MONOTONIC,&t);
+    uint64_t now=uint64_t(t.tv_sec)*1000000000+t.tv_nsec;
+    Snapshot s{};
+    s.owner=owner; s.recorder=owner; s.instance=UINT64_MAX;
+    s.version=2; s.length=sizeof s; s.now_ns=now;
+    auto& f=s.frame;
+    f.version=2; f.size=sizeof f; f.instance=s.instance; f.serial=1; f.phase=2;
+    f.sent_ns=now; f.complete_ns=now-10; f.epoch=f.generation=f.health=1;
+    f.accepted=f.received=10; f.valid_ns=now-30; f.result_ready_ns=now-32;
+    f.result_source_ns=now-100;
+    assert(valid(s,owner,now) && !valid(s,owner+1,now));
+    assert(encode(s,now).find("\"ready_to_accept_ns\":\"2\"")!=string::npos);
+    assert(encode(s,now+3000000000ULL).find("\"result_age\":null")!=string::npos);
+    auto bad=s; bad.frame.instance=0; assert(!valid(bad,owner,now));
+    bad=s; bad.frame.size=1; assert(!valid(bad,owner,now));
+    bad=s; bad.version=3; assert(!valid(bad,owner,now));
+    int fd[2];
+    assert(socketpair(AF_UNIX,SOCK_SEQPACKET,0,fd)==0);
+    Snapshot out{};
+    assert(send(fd[0],&s,sizeof s,0)==sizeof s);
+    assert(!receive(fd[1],owner+1,out) && receive(fd[1],owner,out));
+    assert(send(fd[0],&s,sizeof s-1,0)==sizeof s-1 && !receive(fd[1],owner,out));
+    char large[sizeof s+1]={};
+    assert(send(fd[0],large,sizeof large,0)==sizeof large && !receive(fd[1],owner,out));
+    close(fd[0]); close(fd[1]);
+    Fixture tree; Options opt; set_target(opt,"unit","sample.service");
+    const string group="/sys/fs/cgroup/system.slice/sample.service/cgroup.procs";
+    tree.put(group,"11\n"); tree.put("/proc/11/comm","camera_service\n");
+    assert(find_owner(opt,{tree.root})==11);
+    tree.put(group,"12\n"); tree.put("/proc/12/comm","camera_service\n");
+    assert(find_owner(opt,{tree.root})==12);
+    tree.put(group,"11\n12\n"); assert(!find_owner(opt,{tree.root}));
+    std::cout<<"PASS v2 peer, lengths, lifetime, clock and supervisor change\n";
+}
+
 int main() {
+    camera_checks();
     linux_metrics();
     hardware_metrics();
     assert(quote("q\"\\\n") == "\"q\\\"\\\\\\u000a\"");

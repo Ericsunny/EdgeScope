@@ -21,3 +21,9 @@ A successful engineering stage is insufficient by itself to retire old tools. A 
 Windows tests passed, including synthetic 104, 105 and 365 day snapshots with a 1 ns handoff. Replayed 19 legacy S22 rows. Of 18 valid pairs, median completion was 30 fps and median main ISP rate was 29.9213 fps. The missing baseline stayed empty. All 36 fields agreed on each of four recorded idle snapshots. Status now distinguishes event activity and writer busy, with volume, generation, non-age rejection counts and warnings.
 
 Windows 测试通过，合成 104、105、365 天样本保留 1 ns 交接时间。回放 S22 历史 19 行，18 对有效点的处理帧率中位数 30、主路采集帧率中位数 29.9213，首点留空。4 份空闲快照每份 36 个字段复核一致。界面区分事件活动和写入忙，补齐存储状态、代次、其他匹配拒绝及异常提示。
+
+## P10
+
+The Linux agent reads local v2 packets via SOCK_SEQPACKET. GCC 9.4 VM tests rejected incorrect peers, truncated and oversized messages, incompatible versions and instance changes. Replaced supervisor fixtures were rediscovered. AArch64 GCC 9.3 build passed. On RK3568, five matching serials had zero differences across the selected supervisor, progress and timing fields. Two simulated subscribers shared one native feed without a legacy reader. The original command was used only as a separate reference.
+
+通过同机 SOCK_SEQPACKET 直读 v2。VM 测试拒绝错误对端、短包、超长包、版本及实例错配，模拟服务更换后重新发现。交叉构建成功。RK3568 上独立参考命令与新采集器的五组相同序号，核对监督器、进度与时效字段无差异。双订阅共享一条原生流，原命令只作独立对照。

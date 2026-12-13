@@ -36,12 +36,17 @@ export function profiles(config) {
       if (!numeric && !named && !unit) throw Error('Invalid target')
       args.push('--'+key, String(val))
     }
+    const native=d.camera==='native'
+    if (native) {
+      if (!d.target?.pid && !d.target?.unit) throw Error('Native camera needs supervisor PID or unit')
+      args.push('--camera')
+    }
     const run = local ? [binary,...args] : ['ssh','-T','-o','BatchMode=yes',
       '-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','-o','ConnectTimeout=6',
       '-o','ServerAliveInterval=5','-o','ServerAliveCountMax=2',d.ssh,
       ['exec','nice','-n','10',binary,...args].join(' ')]
     let camera
-    if (d.camera!==undefined) {
+    if (!native && d.camera!==undefined) {
       const path=d.camera?.binary
       const pid=d.camera?.supervisor
       if (typeof path!=='string' || !safePath.test(path) || path.includes('..') ||
@@ -52,7 +57,7 @@ export function profiles(config) {
     }
     if (d.labelEn!==undefined && (typeof d.labelEn!=='string' || !d.labelEn.trim() || d.labelEn.length>64))
       throw Error('Invalid English label')
-    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera})
+    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native})
   }
   return devices
 }
@@ -170,8 +175,10 @@ export class Relay {
     this.input=new Feed(profile.run,open,this.times,(line,session)=>this.sample(line,session),()=>{
       this.state='offline'
       this.latest=null
+      this.camera?.reset()
       this.send('status',this.state)
     })
+    if (profile.native) this.camera=new Camera()
     if (profile.camera) {
       this.camera=new Camera()
       this.monitor=new Feed(profile.camera,open,this.times,
@@ -220,6 +227,10 @@ export class Relay {
     if (last?.session===session && (p.seq<=last.seq || p.mono<=last.mono))
       throw Error('Non-monotonic input')
     if (this.camera) {
+      if(this.profile.native){
+        this.camera.read(JSON.stringify(packet.camera??{unavailable:true}),p.at)
+        delete packet.camera
+      }
       const c=p.camera=this.camera.current(p.at,p.mono)
       p.fps=c.fps??null
       p.hz=c.hz??null

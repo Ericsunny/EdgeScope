@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "camera.hpp"
 #include "system.hpp"
 #include "rockchip.hpp"
 #include <chrono>
@@ -19,6 +20,7 @@ void usage() {
     std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
               << "  --interval-ms 250..60000  default 1000\n"
               << "  --count N                 exit after N samples\n"
+              << "  --camera                   read local v2 via --unit or supervisor --pid\n"
               << "  --pipe                    exit when stdin closes\n"
               << "  --pid PID | --tid TID | --name COMM | --unit NAME.service\n";
 }
@@ -27,6 +29,7 @@ Options parse(int argc, char** argv) {
     Options opt;
     for (int i = 1; i < argc; ++i) {
         string arg = argv[i];
+        if (arg == "--camera") { opt.camera=true; continue; }
         if (arg == "--pipe") { opt.pipe = true; continue; }
         if (++i == argc) throw std::invalid_argument("missing option value");
         string value = argv[i];
@@ -36,6 +39,8 @@ Options parse(int argc, char** argv) {
             set_target(opt, arg.substr(2), value);
         else throw std::invalid_argument("unknown option");
     }
+    if (opt.camera && opt.selector!="pid" && opt.selector!="unit")
+        throw std::invalid_argument("--camera requires supervisor --pid or --unit");
     return opt;
 }
 
@@ -70,6 +75,7 @@ int run(const Options& opt) {
         sample.add("host", host.str());
         sample.add("linux", system.collect(ms));
         sample.add("rockchip", chip.collect(ms));
+        if (opt.camera) sample.add("camera",camera::collect(opt));
         std::cout << sample.str() << '\n' << std::flush;
         if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
         deadline += milliseconds(opt.interval);

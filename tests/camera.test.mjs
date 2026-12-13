@@ -26,6 +26,14 @@ test('v2 snapshots keep uint64 identity, result age, valid zero and reset bounda
   assert.equal(c.read(record(9,{health:0})).age,null)
   assert.equal(c.read(record(24,{volume_sample_ms:1})).free,null)
 })
+
+test('native input uses just one command and one target',()=>{
+  const d={id:'a',label:'a',ssh:'host',binary:'/opt/scope',camera:'native'}
+  assert.throws(()=>profiles({devices:[d]}))
+  const p=profiles({devices:[{...d,target:{unit:'demo.service'}}]}).get('a')
+  assert.equal(p.camera,undefined)
+  assert.equal(p.run.at(-1),'exec nice -n 10 /opt/scope --pipe --unit demo.service --camera')
+})
 test('expired and malformed results never revive the previous live value',()=>{
   const c=new Camera()
   c.read(record(1),100)

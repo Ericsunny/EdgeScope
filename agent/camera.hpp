@@ -1,0 +1,37 @@
+#pragma once
+#include "files.hpp"
+#include <cstddef>
+
+namespace edge::camera {
+// Local, little-endian LP64 v2 layout. All sizes are checked before field access.
+struct Frame {
+    uint32_t version,size;
+    uint64_t instance,serial,sent_ns,completed,dq_ns,complete_ns;
+    uint32_t phase,epoch,driver_seq,recovery_count;
+    uint64_t gaps,writer_progress,queue_bytes,queue_peak,sealed,failed;
+    uint32_t busy,generation,health,streak;
+    uint64_t received,accepted,positive,valid_ns,reject[6];
+    uint32_t event,segment,trigger_seq,admission;
+    int64_t free_mb;
+    uint64_t admitted,opened,refused,first_us,last_us,seal_ns,preview_stop_ns;
+    uint64_t skipped,lag_packets,volume_sample_ms,preview_ns,writer_ns;
+    uint32_t clients,preview_alloc_failures,trigger_kind,volume_state;
+    uint32_t encoder_failures,return_failures,packet_alloc_failures,preroll_ready;
+    uint64_t result_source_ns,result_ready_ns;
+};
+struct Snapshot {
+    uint32_t version,length;
+    int32_t owner,recorder;
+    uint64_t instance,now_ns,pending,pending_bytes,oldest_s,conflicts;
+    uint32_t queued,peak,delivered,errors,retries,closing,admission,scanning;
+    Frame frame;
+};
+static_assert(sizeof(Snapshot)==480 && offsetof(Snapshot,frame)==96 &&
+              offsetof(Frame,result_source_ns)==368,"unsupported camera layout");
+
+int find_owner(const Options&,const Files&);
+bool valid(const Snapshot&,int owner,uint64_t now);
+bool receive(int fd,int owner,Snapshot&);
+string encode(const Snapshot&,uint64_t now);
+string collect(const Options&);
+}
