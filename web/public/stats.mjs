@@ -166,12 +166,51 @@ function lockSpans(lines){
     metrics:Object.fromEntries(['wait_ms','hold_ms'].map(k=>[k,describe(timeline.map(x=>x[k]))]))}
 }
 
+const token=s=>typeof s==='string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(s)
+const stamp=s=>typeof s==='string' && /^(0|[1-9]\d{0,19})$/.test(s) && BigInt(s)<=18446744073709551615n
+
+function events(lines){
+  const timeline=lines.map(l=>JSON.parse(l)), end=timeline.pop()
+  const {session,source,clock}=timeline[0]
+  const invalid='业务事件无效或不完整'
+  check(token(session)&&token(source)&&clock==='monotonic'&&end?.schema==='edgescope/event-end/1'&&
+    end.session===session&&end.source===source&&end.count===timeline.length&&end.lost===0,invalid)
+  const series=new Map()
+  let last=0n
+  for(const [i,p] of timeline.entries()){
+    check(p?.schema==='edgescope/event/1' && p.session===session&&p.source===source&&p.clock===clock&&
+      p.seq===i+1&&stamp(p.mono_ns)&&BigInt(p.mono_ns)>=last&&token(p.name)&&
+      (p.id===undefined||token(p.id)),invalid)
+    last=BigInt(p.mono_ns)
+    check(p.type==='event'?token(p.id)&&p.value===undefined&&p.unit===undefined:
+      (['counter','gauge'].includes(p.type)&&token(p.unit)&&
+        (p.type==='gauge'?finite(p.value):natural(p.value))),invalid)
+    const key='app.'+p.name
+    if(!series.has(key))series.set(key,{unit:p.unit,type:p.type,values:[]})
+    const s=series.get(key)
+    check(series.size<=128&&s.unit===p.unit&&s.type===p.type&&
+      (p.type!=='counter'||p.value>=(s.values.at(-1)??0)),invalid)
+    s.values.push(p.type==='event'?1:p.value)
+  }
+  const metrics={},units={},types={}
+  for(const [key,s] of series){
+    metrics[key]=describe(s.type==='event'?[s.values.length]:s.values)
+    units[key]=s.unit??'events'
+    types[key]=s.type
+  }
+  return {kind:'events',session,source,clock,rows:timeline.length,sessions:1,timeline,metrics,units,types}
+}
+
 export function parse(text){
   check(typeof text==='string' && text.length<=16*1024*1024,'记录文件超过 16 MiB')
   const lines=text.trim().split(/\r?\n/)
   check(lines.length>1 && lines.length<=100001,'需要 1 到 100000 条数据')
   if(lines[0].startsWith('epoch,frame_seq,'))return frames(lines)
-  if(lines[0].startsWith('{')&&JSON.parse(lines[0]).schema==='edgescope/lock/1')return lockSpans(lines)
+  if(lines[0].startsWith('{')){
+    const first=JSON.parse(lines[0])
+    if(first.schema==='edgescope/lock/1')return lockSpans(lines)
+    if(first.schema==='edgescope/event/1')return events(lines)
+  }
   return lines[0].startsWith('{')?switches(lines):snapshots(lines)
 }
 
@@ -181,6 +220,7 @@ export function compare(a,b,rule=null){
   for (const [name,A] of Object.entries(a.metrics)) {
     const B=b.metrics[name]
     if (!B) continue
+    if(a.kind==='events')check(a.units[name]===b.units[name]&&a.types[name]===b.types[name],'业务事件单位或类型不同')
     delta[name]={}
     for(const stat of statistics) {
       const x=A[stat], y=B[stat]
@@ -188,6 +228,7 @@ export function compare(a,b,rule=null){
       delta[name][stat]={change,percent:change!==null && x!==0?100*change/Math.abs(x):null}
     }
   }
+  check(Object.keys(delta).length>0,'没有可比较的指标')
   if(!rule) return {delta}
   const {metric,stat,direction,limit,min}=rule
   check(Object.hasOwn(delta,metric) && statistics.includes(stat) && ['higher','lower'].includes(direction) &&

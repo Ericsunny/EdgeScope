@@ -1,5 +1,9 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "业务事件无效或不完整": "Invalid or incomplete business event stream",
+  "业务事件": "Business events",
+  "业务事件单位或类型不同": "Incompatible event units or types",
+  "没有可比较的指标": "No common metrics",
   "锁申请至获得 · ms": "Lock acquisition · ms",
   "持锁 · ms": "Lock held · ms",
   "锁记录无效": "Invalid mutex intervals",

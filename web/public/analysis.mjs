@@ -44,7 +44,7 @@ function labels(){
   for(const [id,data] of [['an',A],['bn',B]]) if(data)
     put(id,data.rows+T(' 条记录 · ')+(data.format==='s22'?T('旧格式无会话标识'):data.sessions!=null?data.sessions+T(' 个会话'):data.threads+T(' 个线程')))
   const keys=Object.keys(A.metrics).filter(k=>!B || B.metrics[k])
-  $('metric').replaceChildren(...keys.map(k=>new Option(T(fields[k]),k)))
+  $('metric').replaceChildren(...keys.map(k=>new Option(fields[k]?T(fields[k]):k+' · '+A.units[k],k)))
   return keys
 }
 function choose(){
@@ -107,6 +107,13 @@ function draw(){
   $('bar').hidden=!p
   if(!p){put('legend','');put('info','');return}
   // Keep original device timestamps below the proportional bar.
+  if(data.kind==='events'){
+    put('traceTitle',T('业务事件'))
+    $('bar').hidden=true
+    put('legend',p.source+' / '+p.session+' · #'+p.seq+' · '+p.name+' · '+(p.id??''))
+    put('info',p.mono_ns+' ns · '+p.type+' '+(p.value??'')+' '+(p.unit??''))
+    return
+  }
   if(data.kind==='locks'){
     put('traceTitle',T('锁等待与持有'))
     const total=p.wait_ms+p.hold_ms

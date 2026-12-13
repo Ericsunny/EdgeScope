@@ -48,3 +48,9 @@ Offline analysis highlights intervals above a threshold for the selected input. 
 Use `trace/locks.hpp` in a test build as in `tests/locks.cpp`. Give each thread a private bounded log, then write all logs once after join. Import `build/locks.ndjson` or use the report CLI. A VM fixture showed 53.133 ms acquisition and an overlapping prior holder (52.460 ms hold). Wait includes scheduling. No inference from off-CPU alone. Incomplete, overlapping holds and lost logs are rejected.
 
 按 tests/locks.cpp 在测试版本显式接入，线程独享定长缓冲，结束后一次写出，在离线页或 CLI 导入。虚拟机夹具观察到申请 53.133 ms 与前一线程持锁 52.460 ms 存在重叠。申请耗时也含调度，不将离核直接认定为锁等待。缺结束、互斥持有重叠或丢失会拒绝。
+
+## P18 · Import typed application event streams
+
+Use examples/control.ndjson in Offline analysis or the report CLI. One producer per file, one session, consecutive sequence from 1, decimal monotonic nanoseconds, up to 128 named series. Counters cannot rewind. Gauges and counters require consistent units, discrete events require IDs and are counted per stream. A lossless end marker is mandatory. The blind control fixture averaged 10 lux. Session, loss, unit and clock errors were rejected.
+
+离线分析或 CLI 导入 examples/control.ndjson。每份记录限单来源、单会话，序号从 1 连续递增，单调纳秒用十进制字符串，最多 128 个序列。计数器不可回退，瞬时量与计数器单位固定，离散事件带 ID 并按文件计数。必须有无丢失结束标志。窗帘示例均值 10 lux，跨会话、丢失、单位及时钟错误均被拒绝。
