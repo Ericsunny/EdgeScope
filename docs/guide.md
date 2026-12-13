@@ -20,7 +20,7 @@ A profile shares one collector among up to eight streams. Pausing freezes the cu
 
 ## Optional camera adapter
 
-Use `"camera":"native"` with the supervisor PID or unit for v2 on a compatible LP64 host. The agent must share the supervisor UID and be allowed to read the local socket and process metadata. It verifies the sender, instance, message sizes and monotonic times. A stale or incompatible camera should leave the host stream available. Optional v1 preview and writer details require permission to read their metadata. Keep the old profile under a different ID for comparison.
+Use `"camera":"native"` with the supervisor PID or unit for v3 with v2 fallback on a compatible LP64 host. The agent must share the supervisor UID and be allowed to read the local socket and process metadata. It verifies the sender, instance, message sizes and monotonic times. A stale or incompatible camera should leave the host stream available. Optional v1 preview and writer details require permission to read their metadata. Keep the old profile under a different ID for comparison.
 
 For the tested camera topology, copy [camera.example.json](../web/camera.example.json) to `local/devices.json`, change the SSH alias, both binary paths and the unit name, then restart the gateway. This example enables both optional features below. Omit either one if it is unnecessary. [中文接入说明](../web/README.md#可选相机数据源)
 
@@ -69,3 +69,9 @@ For a staging tree, run `make install DESTDIR="$PWD/stage" PREFIX=/usr/local`. W
 Keep the original build products. To remove the personal installation use `make uninstall PREFIX="$HOME/.local/edgescope"` with the same build directory. All three installed files must match the original builds before removal. The Makefile refuses to replace existing files and does not remove directories. It installs no services or kernel changes. The workstation gateway runs directly from the source tree.
 
 For troubleshooting, verify that both computers have the expected binary digest and that the configured path survived reboot. An SSH error does not require restarting the monitored workload. [Validation and overhead](validation.md)
+
+## Reproduce an incident
+
+Load `examples/frames.csv` as A in Offline analysis and jump to the next incident at 40 ms. Try `examples/a.csv` and `examples/b.csv` with at least three observations per side. Add the age P95 rule, then select mean main FPS with higher values preferred. The provided samples isolate an age increase at constant FPS. Rules persist only for the current file selection.
+
+The native reader tries v3 before v2. Admission may remain unknown on older publishers. The platform adapter is selected from device tree. A false availability flag may reflect permissions or a missing observation. [Diagnostic formats, CLI usage and validation](diagnostics.md)

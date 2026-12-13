@@ -75,21 +75,37 @@ std::optional<uint64_t> counter(const string& line, const string& key) {
 } // namespace
 
 Rockchip::Rockchip(Files source) : files(std::move(source)) {
-    auto compatible=files.read("/proc/device-tree/compatible");
-    if (compatible.empty()) compatible=files.read("/sys/firmware/devicetree/base/compatible");
-    std::istringstream input(compatible);
+    auto raw=files.read("/proc/device-tree/compatible");
+    if (raw.empty()) raw=files.read("/sys/firmware/devicetree/base/compatible");
+    std::istringstream input(raw);
     string part;
+    bool vendor_seen=false;
     while (std::getline(input,part,'\0')) {
+        // Keep the first matching SoC token, not a board name or a substring.
+        if (part=="fsl,imx6ull" || part=="nvidia,tegra234" || part=="brcm,bcm2711") {
+            compatible=part;
+            return;
+        }
         constexpr auto vendor="rockchip,";
         if (!starts(part,vendor)) continue;
+        vendor_seen=true;
         auto name=part.substr(string(vendor).size());
-        if (soc.empty()) soc="rockchip";
         if (starts(name,"rk") && name.size()>=6 && digits(name.substr(2,4)) &&
-            name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789")==string::npos) {
+            (name.size()==6 || (name.size()<=8 &&
+             name.find_first_not_of("abcdefghijklmnopqrstuvwxyz",6)==string::npos))) {
             soc=name;
-            break;
+            compatible=part;
+            return;
         }
     }
+    if (vendor_seen) soc="rockchip";
+}
+
+string Rockchip::platform() const {
+    Object platform;
+    platform.add("compatible",compatible.empty()?"null":quote(compatible));
+    platform.add("adapter",quote(soc.empty()?"linux":"rockchip"));
+    return platform.str();
 }
 
 string Rockchip::clocks() const {
@@ -156,12 +172,21 @@ string Rockchip::collect(int64_t ms) {
     if (soc.empty()) return "null";
     Object chip;
     chip.add("soc",quote(soc));
-    chip.add("clocks",clocks());
-    chip.add("npu",npu(files.read("/sys/kernel/debug/rknpu/load")));
-    chip.add("rga_pct",number(rga(files)));
+    auto freq=clocks(), load=npu(files.read("/sys/kernel/debug/rknpu/load")), isp=paths(ms);
+    auto busy=rga(files);
+    chip.add("clocks",freq);
+    chip.add("npu",load);
+    chip.add("rga_pct",number(busy));
     auto version=trim(files.read("/sys/kernel/debug/rkrga/driver_version"));
     chip.add("rga_driver",version.empty() ? "null" : quote(version.substr(0,120)));
-    chip.add("isp",paths(ms));
+    chip.add("isp",isp);
+    // Per-sample availability, independent of chip name and product specs.
+    Object available;
+    available.add("devfreq_nodes",freq=="[]"?"false":"true");
+    available.add("npu_load",load=="[]"?"false":"true");
+    available.add("rga_load",busy?"true":"false");
+    available.add("isp_counters",isp=="[]"?"false":"true");
+    chip.add("available",available.str());
     return chip.str();
 }
 } // namespace edge

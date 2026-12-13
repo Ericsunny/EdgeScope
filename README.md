@@ -4,6 +4,8 @@ English · [简体中文](README.zh-CN.md) · [Build and test results](https://g
 
 EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector on its own, or stream samples over SSH to a dashboard on your workstation. A separate scheduler tracer and an offline comparison tool help investigate latency.
 
+**[Diagnostic examples and acceptance criteria · P14–P22](docs/diagnostics.md)** · Inspect late frames, trigger bounded captures, measure thread cycles, inspect mutex holds, compare application events and evaluate labeled deliveries. Use `--bsp` for passive device inventory. Multiple regression limits can be checked together. Each example describes its inputs and evidence limits.
+
 ![EdgeScope monitoring network traffic on a Linux virtual machine](docs/linux-en.png)
 
 ## Quick start
@@ -27,7 +29,7 @@ The gateway uses Node.js 22 or newer and built-in modules only. No Node runtime,
 | Linux | CPU by core, clock speed, memory, temperatures, network and disk rates | Missing counters stay empty. System CPU uses all cores as the denominator. |
 | Processes | CPU, resident memory, faults, per-thread runtime and runnable wait | One logical core is 100% for a process. Runnable wait excludes I/O blocking. |
 | Rockchip | NPU utilization, GPU load, memory and codec clocks, ISP output rates and driver losses | Availability depends on the kernel and permissions. A clock rate cannot establish utilization. |
-| Optional camera source | Accepted results, age breakdown, queue depth, pre-roll, RTSP and errors | Use the native local v2 reader or an optional external monitor. |
+| Optional camera source | Accepted results, age breakdown, queue depth, pre-roll, RTSP and errors | Use the native local v3/v2 reader or an optional external monitor. |
 | Scheduler | Per-thread switch events and complete on-CPU and off-CPU intervals | Explicit opt-in with a duration. Requires kernel perf access. |
 
 Select one target with `--pid 1234`, `--tid 1235`, `--name sleep` or `--unit example.service`. Without a selector the collector only reads system and hardware metrics. The default interval is one second. `--interval-ms` accepts 250 to 60000. Press Ctrl+C to stop.
@@ -56,7 +58,7 @@ Use `make install PREFIX="$HOME/.local/edgescope"` to stage the three native too
 
 EdgeScope replaced the S22 web dashboard on the tested RK3568 camera. Two browser tabs shared one native SSH collector. The existing `rkcammon` terminal tool remains available for SSH diagnostics. The [board acceptance report](docs/migration.md#board-handoff) covers timing, backlog, writer pressure, recovery and the limits of the test.
 
-1. Check the camera's local v2 status interface with `build/edgescope --unit example.service --camera --count 3`. Use the actual supervisor unit or select its PID. The reader must share the publisher's UID. It checks the peer and message layout. System monitoring continues if camera data is unavailable.
+1. Check the camera's local v3/v2 status interface with `build/edgescope --unit example.service --camera --count 3`. Use the actual supervisor unit or select its PID. The reader must share the publisher's UID. It checks the peer and message layout. System monitoring continues if camera data is unavailable.
 2. Adapt the [camera profile](web/camera.example.json) using the [setup guide](docs/guide.md#optional-camera-adapter). Ordinary monitoring needs only the collector. Remove `timing` for passive monitoring and omit `redirectS22` to leave port 18368 unused.
 3. If timing is enabled, `"worker":"camera"` finds the current inference worker at each request. The gateway checks camera health, pre-roll, event activity and preview connections. Start timing only when authorized. Avoid simultaneous tracing from the terminal. The [operator guide](docs/guide.md#accelerator-timing) also covers fixed PIDs.
 

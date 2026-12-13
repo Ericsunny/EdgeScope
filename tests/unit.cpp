@@ -110,6 +110,32 @@ static void linux_metrics() {
     std::cout<<"PASS selectors, sparse cores, rates, PID reuse, counter reset and target exit\n";
 }
 
+static void platform_checks() {
+    Fixture f;
+    const string path="/sys/firmware/devicetree/base/compatible";
+    f.put("/sys/kernel/debug/rknpu/load","NPU load: 56%");
+    f.put("/proc/rkrga/load","load = 0%");
+    for (string name:{"fsl,imx6ull","nvidia,tegra234","brcm,bcm2711","other,rk3568",""}) {
+        f.put(path,string("vendor,board")+char(0)+name);
+        Rockchip chip({f.root});
+        assert(chip.platform().find("\"adapter\":\"linux\"")!=string::npos);
+        assert(chip.collect(1)=="null");
+        if (name=="other,rk3568"||name.empty()) assert(chip.platform().find(":null")!=string::npos);
+        else assert(chip.platform().find(name)!=string::npos);
+    }
+    f.put(path,string("rockchip,rk3568-evb")+char(0)+"rockchip,rk3568");
+    Rockchip chip({f.root});
+    assert(chip.platform().find("\"rockchip,rk3568\"")!=string::npos);
+    auto sample=chip.collect(1);
+    for (auto item:{"\"npu_load\":true","\"rga_load\":true","\"isp_counters\":false","\"devfreq_nodes\":false"})
+        assert(sample.find(item)!=string::npos);
+    f.put("/sys/kernel/debug/rknpu/load","unsupported");
+    assert(chip.collect(2).find("\"npu_load\":false")!=string::npos);
+    f.put(path,"rockchip,rk3568-board");
+    assert(Rockchip({f.root}).platform().find(":null")!=string::npos);
+    std::cout<<"PASS compatible tokens, generic fallback and changing per-sample sources\n";
+}
+
 static void hardware_metrics() {
     Fixture f;
     assert(Rockchip({f.root}).collect(10)=="null");
@@ -285,6 +311,7 @@ int main() {
     camera_checks();
     bsp_checks();
     linux_metrics();
+    platform_checks();
     hardware_metrics();
     assert(quote("q\"\\\n") == "\"q\\\"\\\\\\u000a\"");
     assert(number({}) == "null");

@@ -67,6 +67,7 @@ int run(const Options& opt) {
     host.add("kernel", quote(info.release));
     System system(opt);
     Rockchip chip;
+    host.add("platform",chip.platform());
     auto deadline = steady_clock::now();
     for (uint64_t seq = 1; !stopping; ++seq) {
         auto now = steady_clock::now();

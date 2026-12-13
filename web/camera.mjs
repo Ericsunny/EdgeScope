@@ -1,4 +1,4 @@
-// Optional v2 adapter. It only receives snapshots, never sends trace controls.
+// Optional v3/v2 adapter. It only receives snapshots, never sends trace controls.
 const count=x=>Number.isSafeInteger(x) && x>=0
 const value=x=>count(x)?x:null
 const valid=x=>Number.isFinite(x) && x>=0

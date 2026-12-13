@@ -420,7 +420,7 @@ function render() {
   put('node',profile)
   put('kernel',s?'Linux '+s.host.kernel:T('等待连接'))
   put('arch',s?.host.arch??'')
-  const label=[r?.soc.toUpperCase(),s?.host.arch,s?'Linux '+s.host.kernel:null,
+  const label=[r?.soc.toUpperCase()??s?.host.platform?.compatible,s?.host.arch,s?'Linux '+s.host.kernel:null,
     l?.target.value||null].filter(Boolean)
   put('subtitle',label.join('  ·  ')||T('当前没有实时样本'))
   put('status',state==='offline'?T('连接中断'):!live?T('正在连接'):frozen?T('已暂停'):T('实时更新'))

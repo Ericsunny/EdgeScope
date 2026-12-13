@@ -72,3 +72,13 @@ Run `node tools/report.mjs --replay examples/labels.json examples/deliveries.ndj
 `node tools/report.mjs examples/a.csv examples/b.csv --rule main_fps:mean:higher:0:3 --rule age_ms:p95:lower:5:3` exits 1. FPS held while age P95 rose 12.5%. Raising the latter limit to 12.5 passes. Repeat up to 32 distinct metric/stat pairs. Exit 0 for pass, 1 for any failure, 2 for invalid input, 3 for insufficient evidence without failures. Missing, sparse or zero-baseline data never pass. The bilingual browser test at 390 px also exercised adding/removing rules, replay and frame navigation.
 
 上例帧率不变，年龄 P95 上升 12.5%，超过 5% 限制，退出 1。放宽到 12.5% 时通过。最多 32 个指标与统计量组合。退出码 0 通过、1 任一失败、2 输入无效、3 无失败但证据不足。缺项、样本不足及零基线均不通过。390 像素宽的中英文浏览器测试覆盖增删规则、标注回放与异常帧跳转。
+
+## P22 · Report per-platform capabilities and check Linux fallback
+
+`make -j4 test CXXFLAGS="-O2 -Werror"` and the AArch64 cross-build passed (GCC 9.4 / 9.3). Linux 5.4 x86_64 used `host.platform.adapter=linux`, with no Rockchip data. [Five passive snapshots](p22-samples.csv) from a separate, checksum-verified collector on RK3568 Linux 4.19 show 120 frames on each ISP output over 4.003 s. The v2 publisher advanced 124 completions and 62 acceptances in 4.133478 s of its own timestamps. No gaps, stale results, encode or return failures. Pre-roll stayed ready. NPU load was available, with no RGA percentage. No service restart or installation. This is a short compatibility check. No new performance, cold boot or durability claim.
+
+`host.platform.compatible` records a recognized SoC token. `rockchip.available` flags reflect each reading or enumerated node. RK3588 multi-core plus i.MX6ULL, Tegra234 and BCM2711 fallback were fixture tests only. The latter three retain generic Linux metrics without vendor counters. No hardware test on these SoCs.
+
+上述 Linux 严格构建与测试、AArch64 交叉编译通过，编译器分别为 GCC 9.4 和 9.3。x86_64 Linux 5.4 使用通用适配器，无 Rockchip 数据。RK3568 Linux 4.19 的隔离程序经哈希核对。[五份只读快照](p22-samples.csv)按采集器时钟 4.003 秒两路 ISP 各前进 120 帧。按 v2 发布方时间差 4.133478 秒，完成 124 帧，接受 62 次，缺口、超龄、编码和归还错误为零，预录始终就绪。NPU 负载可读，RGA 无直接利用率。无安装或重启服务。短时兼容检查不能证明性能、冷启动与长期稳定性。
+
+平台字段给出识别到的 SoC 标识。可用性按本次有效读数或枚举节点判定。RK3588 多核和 i.MX6ULL、Tegra234、BCM2711 通用降级仅做样本测试。后三者仅有通用 Linux 指标。上述其他 SoC 实板均未测。
