@@ -63,3 +63,35 @@ In both pressure trials the stalled Send-Q reached 262776 bytes while the health
 The initial 90-frame trial exposed duplicate startup PTS and mixed server logs with samples. Repeats separated the streams and kept one startup frame plus 90 steady frames. All four runs had 92 channel-0 RTP markers at the send boundary with 3000 ticks between each. The decoder produced 91 frames including an initial repeated zero and 89 continuous steady deltas. Two further runs with `EDGESCOPE_FFMPEG_TRACE=1` showed demuxer packet PTS `NOPTS, 0, 3000` and decoder frame PTS `0, 0, 3000` in both modes. Isolation passed. Continuous decoder PTS from the first frame did not. `isolated` tests pressure isolation, while `firstPtsDelta` records that independent finding.
 
 首轮 90 帧发现启动时间戳重复，且日志混入采样。复测分离输出，保留一帧启动数据和 90 帧稳态数据。四轮发送侧正常端各 92 个 RTP 帧尾标记，步长均为 3000。解码均得到 91 帧，首对为重复零，稳态 89 个间隔全部连续。再开启上述追踪变量各测一轮，两种模式的解复用包 PTS 均为 `NOPTS, 0, 3000`，解码帧为 `0, 0, 3000`。停读隔离通过，启动首帧起的解码时间戳连续性未通过。报告中分别查看 `isolated` 与 `firstPtsDelta`。
+
+## P25 · Identical inputs / 同输入优化对照
+
+[Raw measurements / 144 条逐次数据](decode-paired.csv) · [Harness / 试验入口](../tests/cases/decode.cpp)
+
+Run `node tools/report.mjs --paired docs/decode-paired.csv` to reproduce the analysis without camera dependencies. To collect a new trial, use the pinned camera checkout, Linux C++17, libcrypto development headers and an available CPU. The example uses virtual CPU 2.
+
+可直接运行上面的 Node 命令复算，分析时无需相机依赖。重新测量需指定版相机源码、Linux C++17、libcrypto 开发头文件和可用的 CPU。示例绑定虚拟 CPU 2。
+
+```sh
+g++ -std=c++17 -O2 -Wall -Wextra -Werror -I"$CAMERA" tests/cases/decode.cpp "$CAMERA/src/detect/yolo.cpp" -lcrypto -o decode-x86
+taskset -c 2 ./decode-x86 > trial.csv
+node tools/report.mjs --paired trial.csv
+```
+
+Use only a successful producer run. The test passes the same 12 deterministic nine-plane INT8 tensor sets to the same `yolo_decode` binary at threshold 0.45. A scans classes per cell and B scans contiguous cells per class. Cases include empty output, class ties and capacity pressure. Each pass retained 805 boxes in total. Count, order, class, coordinates, scores and peak agreed before timing and after each timed invocation. Input SHA-256 covers the plane bytes. Shape and quantization are fixed by the harness. No new inference was run.
+
+只采纳生产程序成功退出的记录。同一个 `yolo_decode` 可执行文件先后处理 12 组固定的九平面 INT8 张量，阈值 0.45。A 按位置遍历类别，B 按类别连续遍历位置。覆盖空输出、同分及容量压力。每遍合计保留 805 个框。计时前和每次计时后，数量、顺序、类别、坐标、分数和峰值均一致。输入 SHA-256 覆盖张量数据，形状和量化参数由夹具固定。没有重新推理。
+
+| Three ABBA blocks / 三组 ABBA | A | B | B vs A / 变化 |
+|---|---:|---:|---:|
+| Calls / 计时调用 | 72 | 72 | — |
+| Wall P95 / 耗时 P95 | 1.218641 ms | 0.825294 ms | −32.28% |
+| Mean thread CPU / 线程 CPU 均值 | 0.925834 ms | 0.594518 ms | −35.79% |
+
+Two warm-up calls per position. Timing covers only the decoder with clock reads, excluding tensor setup, hashing and comparisons. Wall P95 changes by block were −31.92%, −30.58% and −31.32%. Both metrics improved in every block. CPU and monotonic clocks differ slightly in this VM. Compare each clock separately. The report validates pairing and applies EdgeScope's joint gate. A missing block, mixed results or too few samples cannot establish a speedup. Exits are 0 for consistent improvement, 1 for pooled regression, 2 for invalid input and 3 for insufficient or mixed evidence.
+
+每个位置预热两次。计时覆盖后处理函数及读钟开销，排除张量生成、散列和输出核对。三组耗时 P95 分别变化 −31.92%、−30.58%、−31.32%，两指标在每组都改善。该虚拟机线程 CPU 时钟与单调时钟稍有差别，分开比较。配对校验后使用 EdgeScope 联合验收。缺组、方向不一致或样本不足不认定为提速。退出码 0 表示一致改善，1 为汇总回退，2 为输入错误，3 为证据不足或分组结果不一致。
+
+**Scope / 范围** · Linux 5.4 x86_64 VM, GCC 9.4, one vCPU, synthetic inputs. A separate AArch64 GCC 9.3 static build (`-DCHECK_ONLY -static`, omit libcrypto) under QEMU 4.2.1 passed the same output checks. The binary contains 16-lane NEON compare, maximum and select instructions. Emulation supplied no performance numbers. Neither ARM board speedup, end-to-end FPS nor model accuracy was measured.
+
+性能结果限 Linux 5.4 x86_64 虚拟机、GCC 9.4、单虚拟核和合成输入。另用 AArch64 GCC 9.3 静态编译，加 `-DCHECK_ONLY -static` 并去掉 libcrypto，在 QEMU 4.2.1 下通过相同的输出核验。反汇编可见 16 路 NEON 比较、最大值和选择指令。模拟器只校验正确性。本轮未测 ARM 真板提速、整机帧率收益及模型精度。

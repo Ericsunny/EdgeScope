@@ -6,6 +6,7 @@ import {once} from 'node:events'
 import {topology} from './topology.mjs'
 import {incident} from './incident.mjs'
 import {previewTrial} from './preview.mjs'
+import {paired} from './paired.mjs'
 
 async function watch(args){
   const detector=new FrameWatch(...args.map(Number))
@@ -37,7 +38,11 @@ function read(path){
 }
 try {
   const args=process.argv.slice(2)
-  if(args[0]==='--preview-trial'&&args.length===3){
+  if(args[0]==='--paired'&&args.length===2){
+    const r=paired(file(args[1]))
+    console.log(JSON.stringify(r,null,2))
+    if(r.verdict!=='faster')process.exitCode=r.verdict==='fail'?1:3
+  }else if(args[0]==='--preview-trial'&&args.length===3){
     const r=previewTrial(file(args[1]),file(args[2]))
     console.log(JSON.stringify(r,null,2))
     if(!r.isolated)process.exitCode=1
