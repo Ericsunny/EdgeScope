@@ -46,3 +46,9 @@ Linux 构建还会生成 `build/edgescope-trace`。例如 `build/edgescope-trace
 ## 可选相机适配
 
 可在本地设备配置中添加已有的 S21 或 S22 v2 快照源。页面将额外显示主路速率、检测时效、预录、事件写入、交付、RTSP 和错误计数。未配置时只采集通用指标。[接入方法](web/README.md)
+
+## 离线分析
+
+在网关运行时打开[离线分析页](http://127.0.0.1:18369/analysis.html)。可读一份看板 CSV 或一份完整的调度事件 NDJSON，再选同类记录对照。文件在本地浏览器解析。
+
+`node tools/report.mjs examples/a.csv examples/b.csv --rule age_ms:p95:lower:5:3` 用两组教学数据验证回退判定。每组至少 3 点，年龄 P95 越低越好，最多回退 5%。示例从 40 增到 45 ms，超限返回 1。省略规则只输出 JSON 报告。[统计说明](docs/metrics.md)

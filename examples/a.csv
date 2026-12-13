@@ -1,0 +1,4 @@
+time_utc,session,seq,mono_ms,cpu_pct,memory_pct,npu_peak_pct,temp_max_c,rx_KiB_s,tx_KiB_s,read_KiB_s,write_KiB_s,main_fps,accepted_hz,age_ms,ready_ms,lag_ms,queue_bytes,stale,gaps,encoder_failures,return_failures,result_source_ns,result_ready_ns,result_accept_ns
+2026-01-01T00:00:00Z,a,1,1000,10,50,47,48,1,1,0,0,30,15,30,29,1,0,0,0,0,0,970000000,999000000,1000000000
+2026-01-01T00:00:01Z,a,2,2000,11,50,47,48,1,1,0,0,30,15,35,34,1,0,0,0,0,0,1965000000,1999000000,2000000000
+2026-01-01T00:00:02Z,a,3,3000,12,50,47,48,1,1,0,0,30,15,40,39,1,0,0,0,0,0,2960000000,2999000000,3000000000

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>离线分析 · EdgeScope</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/analysis.css">
+<script type="module" src="/analysis.mjs"></script>
+<body>
+<header><a href="/" class="brand"><img src="/logo.svg" width="30" height="30" alt="">EdgeScope</a><a href="/">返回实时看板 →</a></header>
+<main class="stack">
+  <div class="row"><div><h1>离线分析</h1><p>文件在浏览器中处理，分析页不连接设备。支持看板 CSV 或调度追踪 NDJSON，每份最多 16 MiB。</p></div>
+    <div class="actions"><button id="clear">清除对照</button><button id="save" disabled>导出 JSON 报告</button></div></div>
+  <div class="half">
+    <label class="panel file">A　基线窗口<input type="file" id="a" accept=".csv,.ndjson"><span id="an">先选择一份采样记录</span></label>
+    <label class="panel file">B　对照窗口<input type="file" id="b" accept=".csv,.ndjson"><span id="bn">可选，使用同类型记录</span></label>
+  </div>
+  <div id="error" role="alert" hidden></div>
+  <section class="panel" id="summaryPanel" hidden>
+    <div class="row"><h2>采样分布</h2><select id="metric" aria-label="指标"></select></div>
+    <div class="scroll"><table><thead><tr><th>窗口</th><th>有效 / 缺失</th><th>均值</th><th>P50</th><th>P95</th><th>P99</th><th>最大</th></tr></thead><tbody id="summaryRows"></tbody></table></div>
+    <p>分位数使用最近秩。快照只代表采样点，重复观察同一结果可能多次计入。比较前请确认负载、采样频率与硬件可比。</p>
+    <div id="rule" hidden>
+      <div class="settings">
+        <select id="stat" aria-label="统计量"><option value="p95">P95</option><option value="p99">P99</option><option value="p50">P50</option><option value="mean">均值</option><option value="max">最大</option></select>
+        <select id="dir" aria-label="改进方向"><option value="lower">越低越好</option><option value="higher">越高越好</option></select>
+        <label>允许回退 % <input id="limit" type="number" min="0" step="any" value="5"></label>
+        <label>每组最少样本 <input id="min" type="number" min="1" value="20"></label>
+      </div>
+      <div id="decision" role="status"></div>
+      <p>以上是可修改的示例规则。变化率为 (B − A) / |A|。基线为零或有效样本不足时不作判定。</p>
+    </div>
+  </section>
+  <section class="panel" id="timePanel" hidden>
+    <div class="row"><h2 id="traceTitle">时间线</h2><select id="source" aria-label="时间线来源"><option value="A">窗口 A</option><option value="B">窗口 B</option></select></div>
+    <div id="pick"><input id="cursor" aria-label="选择采样点" type="range" min="0" max="0" value="0"><span id="counter"></span></div>
+    <div id="bar"><div id="part"></div></div>
+    <div id="legend"></div><p id="info"></p>
+  </section>
+</main>
+</body></html>
