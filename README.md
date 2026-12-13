@@ -6,6 +6,8 @@ EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector
 
 **[Diagnostic examples and acceptance criteria · P14–P22](docs/diagnostics.md)** · Inspect late frames, trigger bounded captures, measure thread cycles, inspect mutex holds, compare application events and evaluate labeled deliveries. Use `--bsp` for passive device inventory. Multiple regression limits can be checked together. Each example describes its inputs and evidence limits.
 
+[Field investigations · Person events, slow readers and identical-input comparisons](docs/scenarios.md)
+
 ![EdgeScope monitoring network traffic on a Linux virtual machine](docs/linux-en.png)
 
 ## Quick start

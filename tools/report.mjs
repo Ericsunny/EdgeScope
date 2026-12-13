@@ -4,6 +4,7 @@ import {parse,compare,compareAll,FrameWatch,frameHeader,replay} from '../web/pub
 import {createInterface} from 'node:readline'
 import {once} from 'node:events'
 import {topology} from './topology.mjs'
+import {incident} from './incident.mjs'
 
 async function watch(args){
   const detector=new FrameWatch(...args.map(Number))
@@ -35,7 +36,12 @@ function read(path){
 }
 try {
   const args=process.argv.slice(2)
-  if(args[0]==='--topology'&&args.length===2)console.log(JSON.stringify(topology(file(args[1])),null,2))
+  if(args[0]==='--incident'&&args.length===6){
+    const r=incident(JSON.parse(file(args[1])),...args.slice(2).map(file))
+    console.log(JSON.stringify(r,null,2))
+    if(!r.recoveryPixelsEqual||r.original==='empty-artifact')process.exitCode=1
+    else process.exitCode=3
+  }else if(args[0]==='--topology'&&args.length===2)console.log(JSON.stringify(topology(file(args[1])),null,2))
   else if(args[0]==='--watch')await watch(args.slice(1))
   else if(args[0]==='--replay'&&args.length===3){
     if(statSync(args[1]).size>1024*1024)throw Error('Labels exceed 1 MiB')
