@@ -1,0 +1,414 @@
+'use strict'
+const $ = id => document.getElementById(id)
+const icons = {
+  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  list:'M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1',
+  chip:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  shield:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6',
+  device:'M3 4h18v13H3zM8 21h8m-4-4v4',
+  down:'m6 9 6 6 6-6',arrow:'M4 12h16m-6-6 6 6-6 6',
+  pause:'M8 5v14M16 5v14',play:'m6 4 13 8-13 8z',save:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  memory:'M3 5h18v12H3zM7 9v4m5-4v4m5-4v4M6 17v3m4-3v3m4-3v3m4-3v3',
+  npu:'m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10m-5-17 9 5',
+  temp:'M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0Zm3-5v8',
+  rx:'M4 20 20 4M4 9v11h11',tx:'M4 20 20 4M9 4h11v11'
+}
+const icon = k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="'+icons[k]+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
+const finite=Number.isFinite
+const format=(x,n=1,unit='')=>finite(x) ? x.toFixed(n)+unit : '—'
+const pct=v=>format(v,1,'%')
+const mhz=v=>format(v,0,' MHz')
+const mib=v=>format(finite(v)?v/1024:null,1,' MiB')
+const gib=v=>format(finite(v)?v/1048576:null,2,' GiB')
+const speed=v=>!finite(v)?'—':v>=1048576?format(v/1048576,2,' MiB/s'):format(v/1024,1,' KiB/s')
+const clock=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
+const put=(id,value)=>{
+  const el=$(id)
+  if (el.textContent!==String(value)) el.textContent=value
+}
+function element(tag,value,cls) {
+  const el=document.createElement(tag)
+  if (value!==undefined) el.textContent=value
+  if (cls) el.className=cls
+  return el
+}
+
+const metrics={
+  cpu:['CPU 负载','%','chip','#0c9284'],
+  ram:['内存使用','%','memory','#376be0'],
+  npu:['NPU 负载','%','npu','#8056d7'],
+  temp:['最高温度','°C','temp','#d67822'],
+  rx:['网络接收','KiB/s','rx','#8056d7'],
+  tx:['网络发送','KiB/s','tx','#c56b23']
+}
+let rows=[], sample=null, state='connecting', frozen=null, selected='cpu', span=60
+let hover=null, processKey='', keys=[], events, received=0
+const view=()=>frozen || {rows,sample:state==='live'?sample:null}
+const page=()=>['tasks','hardware'].includes(location.hash.slice(1))?location.hash.slice(1):'overview'
+const sessionKey=p=>p.pid+'-'+p.start_ticks
+
+function setupCards(list) {
+  if (list.join()===keys.join()) return
+  keys=list
+  if (!keys.includes(selected)) selected='cpu'
+  $('cards').replaceChildren(...keys.map(k=>{
+    const [title,,symbol,color]=metrics[k]
+    const button=element('button',undefined,'card')
+    button.dataset.key=k
+    button.style.setProperty('--tone',color)
+    button.innerHTML='<span class="label"><span class="badge">'+icon(symbol)+'</span>'+title+'</span>'+
+      '<span class="value"><span id="value-'+k+'"></span><small id="unit-'+k+'"></small></span>'+
+      '<canvas class="spark" id="spark-'+k+'" aria-hidden="true"></canvas><span class="detail" id="detail-'+k+'"></span>'
+    button.onclick=()=>{selected=k;hover=null;render()}
+    return button
+  }))
+}
+function canvas(id) {
+  const el=$(id), w=el.clientWidth, h=el.clientHeight, ratio=window.devicePixelRatio||1
+  if(!w||!h) return null
+  if (el.width!==Math.round(w*ratio) || el.height!==Math.round(h*ratio)) {
+    el.width=Math.round(w*ratio)
+    el.height=Math.round(h*ratio)
+  }
+  const c=el.getContext('2d')
+  c.setTransform(ratio,0,0,ratio,0,0)
+  c.clearRect(0,0,w,h)
+  return {w,h,c}
+}
+function windowRows() {
+  const all=view().rows, last=all.at(-1)
+  return all.filter(x=>last.at-x.at<=span*1000)
+}
+function chart(metric,small) {
+  const box=canvas(small?'spark-'+metric:'graph')
+  if(!box) return
+  const {w,h,c}=box
+  const data=small?view().rows.slice(-35):windowRows()
+  const last=data.at(-1)?.at??0
+  const duration=Math.max(small?5000:10000,last-(data[0]?.at??last))
+  const values=data.map(p=>p[metric]).filter(finite)
+  const [,unit,,color]=metrics[metric]
+  const high=Math.max(...values,0)
+  const low=values.length?Math.min(...values):0
+  const range=Math.max(5,high-low)
+  const top=small?3:11, bottom=h-(small?3:26), left=small?3:39,right=w-(small?3:27)
+  const max=small ? (high+low+range)/2 : unit==='%'?100:Math.max(4,4*Math.ceil(high*1.1/4))
+  const min=small?max-range:0
+  const x=t=>right-(last-t)*(right-left)/duration
+  const y=v=>bottom-(bottom-top)*(v-min)/(max-min)
+  if(!small) {
+    put('plotTitle',metrics[metric][0]+'趋势 · '+unit)
+    $('blank').hidden=!!values.length
+    c.fillStyle='#718397'
+    c.font='11px system-ui'
+    c.textBaseline='middle'
+    c.textAlign='right'
+    for (let i=0;i<5;i++) {
+      const n=max*i/4
+      c.fillText(String(n),left-9,y(n))
+      c.fillStyle='#e8eef3'
+      c.fillRect(left,y(n),right-left,1)
+      c.fillStyle='#718397'
+    }
+    c.textAlign='center'
+    const steps=w<380?2:w<560?4:6
+    if(last) for(let i=0;i<=steps;i++) {
+      const t=last-duration*(1-i/steps)
+      c.fillText(clock(t),x(t),h-8)
+    }
+    const sorted=[...values].sort((a,b)=>a-b)
+    const mean=values.reduce((sum,v)=>sum+v,0)/values.length
+    put('summary',values.length?'均值 '+format(mean,2)+'　·　采样 P95 '+format(sorted[Math.ceil(.95*sorted.length)-1],2)+
+      '　·　最大 '+format(high,2)+'　·　'+values.length+' 个有效点':'暂无趋势数据')
+  }
+  const gradient=c.createLinearGradient(0,0,0,bottom)
+  gradient.addColorStop(0,color+'40')
+  gradient.addColorStop(1,color+'03')
+  let segment=[]
+  function flush(){
+    if(!segment.length) return
+    const first=segment[0],end=segment.at(-1)
+    c.beginPath()
+    c.moveTo(...first)
+    for(const p of segment.slice(1)) c.lineTo(...p)
+    c.strokeStyle=color
+    c.lineWidth=small?1.6:2
+    c.lineJoin='round'
+    c.stroke()
+    c.lineTo(end[0],bottom)
+    c.lineTo(first[0],bottom)
+    c.closePath()
+    c.fillStyle=gradient
+    c.fill()
+    c.beginPath()
+    c.arc(...end,small?1.9:3.2,0,2*Math.PI)
+    c.fillStyle=color
+    c.fill()
+    segment=[]
+  }
+  let prev
+  for(const p of data){
+    if (!finite(p[metric]) || prev?.session!==p.session || p.at-prev.at>3000) flush()
+    if (finite(p[metric])) segment.push([x(p.at),y(p[metric])])
+    prev=p
+  }
+  flush()
+  if(small) return
+  const tip=$('tip')
+  tip.hidden=true
+  if (hover!==null && data.length) {
+    const p=data.reduce((a,b)=>Math.abs(x(a.at)-hover)<Math.abs(x(b.at)-hover)?a:b)
+    c.fillStyle=color+'80'
+    c.fillRect(x(p.at),top,1,bottom-top)
+    put('tip',clock(p.at)+'\n'+metrics[metric][0]+'  '+format(p[metric],2,' '+unit))
+    tip.hidden=false
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(p.at)+10))+'px'
+  }
+}
+function draw(){
+  if(page()!=='overview') return
+  for (const k of keys) chart(k,true)
+  chart(selected,false)
+}
+$('graph').onpointermove=e=>{hover=e.clientX-$('graph').getBoundingClientRect().left;chart(selected,false)}
+$('graph').onpointerleave=()=>{hover=null;chart(selected,false)}
+new ResizeObserver(draw).observe($('graph'))
+for(const b of $('ranges').children) b.onclick=()=>{
+  span=Number(b.dataset.seconds)
+  for(const sibling of $('ranges').children) sibling.classList.toggle('selected',sibling===b)
+  hover=null
+  draw()
+}
+
+function facts(id,pairs) {
+  $(id).replaceChildren(...pairs.map(([title,value])=>{
+    const row=element('div')
+    row.append(element('span',title),element('b',value))
+    return row
+  }))
+}
+function table(id,titles,items,msg='没有可用数据') {
+  if(!items.length) return $(id).replaceChildren(element('div',msg,'empty'))
+  let root=$(id).querySelector('table')
+  if (!root || root.dataset.titles!==titles.join()) {
+    root=element('table')
+    root.dataset.titles=titles.join()
+    root.createTHead().insertRow().append(...titles.map(t=>element('th',t)))
+    root.createTBody()
+    $(id).replaceChildren(root)
+  }
+  const body=root.tBodies[0]
+  while (body.rows.length>items.length) body.deleteRow(-1)
+  items.forEach((values,i)=>{
+    const tr=body.rows[i]??body.insertRow()
+    values.forEach((value,j)=>{
+      const cell=tr.cells[j]??tr.insertCell()
+      if(typeof value==='object' && value!==null) {
+        const p=value
+        const button=cell.firstChild??element('button')
+        if(!cell.firstChild) cell.append(button)
+        if(button.textContent!==p.name) button.textContent=p.name
+        button.onclick=()=>{processKey=sessionKey(p);location.hash='tasks';render()}
+        tr.classList.toggle('picked',id==='processes' && sessionKey(p)===processKey)
+      } else if (cell.textContent!==String(value)) cell.textContent=value
+    })
+  })
+}
+function displayTasks(l,compact) {
+  const t=l?.target
+  const reason=!t?'等待设备连接':t.status==='disabled'?'未选择进程。可在本机设备配置中设置 target。':
+    '目标不存在或当前用户无权读取'
+  const list=t?.items??[]
+  const proc=list.find(x=>sessionKey(x.process)===processKey)??list[0]
+  if(compact) {
+    table('overviewTasks',['进程','PID','CPU','RSS','线程'],list.slice(0,6).map(({process:p,threads})=>
+      [p,p.pid,pct(p.cpu_pct),mib(p.rss_kib),threads.length]),reason)
+    return
+  }
+  if(proc) processKey=sessionKey(proc.process)
+  put('filter',t?.by?t.by+' · '+t.value+(t.truncated?' · 已达显示上限':''):'未设置目标')
+  table('processes',['进程','PID','状态','CPU','RSS','次缺页/s','主缺页/s','所列线程'],
+    list.map(({process:p,threads})=>[p,p.pid,p.state,pct(p.cpu_pct),mib(p.rss_kib),
+      format(p.minor_faults_s),format(p.major_faults_s),threads.length]),reason)
+  put('parent',proc?proc.process.name+' · PID '+proc.process.pid:'—')
+  table('threads',['线程','TID','状态','CPU','运行 ms/s','就绪等待 ms/s'],
+    (proc?.threads??[]).map(t=>[t.name,t.tid,t.state,pct(t.cpu_pct),format(t.running_ms_s,2),
+      format(t.runnable_wait_ms_s,2)]))
+}
+function hardware(l,r) {
+  const mem=l?.memory
+  facts('memory',[['总内存','MemTotal'],['可用内存','MemAvailable'],['页缓存','Cached'],
+    ['脏页','Dirty'],['正在回写','Writeback'],['可用交换空间','SwapFree']]
+    .map(([label,k])=>[label,mib(mem?.[k+'_kib'])]))
+  facts('thermal',l?.thermal.length?l.thermal.map(t=>[t.name,format(t.celsius,1,' °C')]):[['可用温区','—']])
+  put('model',r?r.soc.toUpperCase():'通用 Linux')
+  const components=(r?.clocks??[]).map(c=>[c.kind.toUpperCase(),c.name,mhz(c.mhz),pct(c.busy_pct)])
+  if(r) {
+    for(const n of r.npu) components.push(['NPU 负载',n.id,'—',pct(n.pct)])
+    components.push(['RGA',r.rga_driver??'未报告版本','—',pct(r.rga_pct)])
+  }
+  table('devices',['模块','设备 / 来源','当前频率','利用率'],components,'未发现 Rockchip 设备树标识')
+  put('hwNotes','时钟不代表硬件忙碌度。驱动未暴露、无权限或格式不支持时显示 —。')
+  table('isp',['通道','节点','尺寸','格式','帧率','累计帧','累计丢帧'],(r?.isp??[]).map(item=>
+    [item.name,item.node,item.size,item.format,format(item.fps,2),item.frames,item.loss]))
+  table('disks',['设备','读取','写入'],(l?.disks??[]).map(d=>[d.name,speed(d.read_Bps),speed(d.write_Bps)]))
+  table('net',['网卡','接收','发送'],(l?.network??[]).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
+}
+
+function overview(l,r,current) {
+  const cores=l?.cores??[]
+  const mem=l?.memory
+  const freq=k=>mhz(r?.clocks.find(c=>c.kind===k)?.mhz)
+  if(l) setupCards(['cpu','ram',r?'npu':'rx',l.thermal.length?'temp':'tx'])
+  else if(!keys.length) setupCards(['cpu','ram','rx','tx'])
+  const meta={
+    cpu:cores.length+' 个逻辑核', ram:gib(mem?.MemAvailable_kib)+' 可用',
+    temp:(l?.thermal??[]).find(t=>t.celsius===current?.temp)?.name??'温区未报告',
+    npu:freq('npu')+(r?.npu?.length>1?' · 最忙核心':''),
+    rx:'网卡合计 · 排除回环',tx:'网卡合计 · 排除回环'
+  }
+  for(const b of $('cards').children){
+    const key=b.dataset.key
+    b.setAttribute('aria-pressed',String(key===selected))
+    let val=current?.[key],unit=metrics[key][1]
+    if(unit==='KiB/s' && val>=1024){val/=1024;unit='MiB/s'}
+    put('value-'+key,format(val))
+    put('unit-'+key,unit)
+    put('detail-'+key,l?meta[key]:'等待设备采样')
+  }
+  put('count',cores.length?cores.length+' 核':'—')
+  const list=$('coreRows')
+  if(list.children.length!==cores.length) {
+    list.replaceChildren(...cores.map(()=>{
+      const div=element('div',undefined,'core')
+      div.innerHTML='<span></span><progress max="100"></progress><span></span><span></span>'
+      return div
+    }))
+  }
+  cores.forEach((core,i)=>{
+    const [label,meter,v,f]=list.children[i].children
+    label.textContent='CPU '+core.id
+    meter.setAttribute('aria-label',label.textContent)
+    meter.value=core.busy_pct??0
+    v.textContent=pct(core.busy_pct)
+    f.textContent=mhz(core.mhz)
+  })
+  facts('socRows',r?[['GPU 频率',freq('gpu')],['DMC 频率',freq('dmc')],['RGA 负载',pct(r.rga_pct)]]:
+    [['上下文切换',format(l?.switches_s,0,' /s')],['可用内存',gib(mem?.MemAvailable_kib)],['脏页',mib(mem?.Dirty_kib)]])
+  displayTasks(l,true)
+  const isp=r?.isp??[]
+  put('pathHeading',isp.length?'ISP 输出':'网络吞吐')
+  if (isp.length) {
+    $('paths').replaceChildren(...isp.map(item=>{
+      const row=element('div',undefined,'path'), a=element('div'), b=element('div')
+      a.append(element('b',item.name.replace('rkisp_','')),element('span',item.size+' · '+item.format))
+      b.append(element('b',format(item.fps,1,' fps')),element('span','累计丢帧 '+item.loss))
+      row.append(a,b)
+      return row
+    }))
+  } else table('paths',['网卡','接收','发送'],(l?.network??[]).filter(n=>n.name!=='lo').slice(0,4).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
+  draw()
+}
+
+function render() {
+  const data=view(), s=data.sample, l=s?.linux, r=s?.rockchip
+  const latest=data.rows.at(-1)
+  const live=state==='live' && !!sample
+  const section=page()
+  const profile=$('device').selectedOptions[0]?.textContent??'—'
+  put('node',profile)
+  put('kernel',s?'Linux '+s.host.kernel:'等待连接')
+  put('arch',s?.host.arch??'')
+  const label=[r?.soc.toUpperCase(),s?.host.arch,s?'Linux '+s.host.kernel:null,
+    l?.target.value||null].filter(Boolean)
+  put('subtitle',label.join('  ·  ')||'当前没有实时样本')
+  put('status',state==='offline'?'连接中断':!live?'正在连接':frozen?'已暂停':'实时更新')
+  put('now',s && latest?clock(latest.at):'--:--:--')
+  $('signal').className=state==='offline'?'off':live&&!frozen?'on':''
+  $('notice').hidden=state!=='offline'
+  put('notice',frozen?'采集已断开，当前显示暂停时的历史快照。正在重连。':
+    '连接中断，正在重试。历史曲线已保留。请检查 SSH 别名和采集器路径。')
+  $('pause').disabled=!live && !frozen
+  $('export').disabled=!data.rows.length
+  if(section==='tasks') displayTasks(l,false)
+  else if(section==='hardware') hardware(l,r)
+  else overview(l,r,s?latest:null)
+}
+function navigate(){
+  for(const a of document.querySelectorAll('nav [data-page]')){
+    const current=a.dataset.page===page()
+    a.classList.toggle('current',current)
+    $(a.dataset.page).hidden=!current
+    if(current) put('title',a.textContent)
+  }
+  window.scrollTo(0,0)
+  render()
+}
+function pauseLabel() {
+  $('pause').innerHTML=frozen?icon('play')+'继续刷新':icon('pause')+'暂停刷新'
+}
+$('pause').onclick=()=>{
+  frozen=frozen?null:{sample,rows:rows.slice()}
+  pauseLabel()
+  render()
+}
+$('export').onclick=()=>{
+  const fields=['seq','mono','cpu','ram','npu','temp','rx','tx','reads','writes']
+  const headers='time_utc,session,seq,mono_ms,cpu_pct,memory_pct,npu_peak_pct,temp_max_c,rx_KiB_s,tx_KiB_s,read_KiB_s,write_KiB_s'
+  const csv=[headers,...windowRows().map(p=>[new Date(p.at).toISOString(),p.session,
+    ...fields.map(k=>finite(p[k])?p[k]:'')].join(','))].join('\r\n')
+  const link=element('a')
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+  link.href=url
+  link.download='edgescope-'+$('device').value+'-'+Date.now()+'.csv'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
+function connect(){
+  events?.close()
+  rows=[]
+  sample=frozen=null
+  selected='cpu'
+  processKey=''
+  keys=[]
+  hover=null
+  received=0
+  state='connecting'
+  pauseLabel()
+  render()
+  const stream=new EventSource('/stream/'+$('device').value)
+  events=stream
+  const on=(event,fn)=>stream.addEventListener(event,e=>{
+    if(stream===events) fn(JSON.parse(e.data))
+  })
+  on('snapshot',packet=>{
+    rows=packet.history
+    state=packet.state
+    sample=packet.latest
+    received=Date.now()
+    render()
+  })
+  on('sample',({point,packet})=>{
+    if(rows.at(-1)?.at>point.at) rows=[]
+    rows.push(point)
+    while(rows.length>901 || point.at-rows[0].at>900000) rows.shift()
+    const changed=state!=='live'
+    state='live'
+    received=Date.now()
+    sample=packet
+    if(!frozen || changed) render()
+  })
+  on('status',s=>{state=s;render()})
+  stream.onerror=()=>{if(stream===events){state='offline';render()}}
+}
+setInterval(()=>{
+  if(state==='live' && Date.now()-received>6000) {state='offline';render()}
+},1000)
+$('device').onchange=connect
+window.addEventListener('hashchange',navigate)
+navigate()
+fetch('/devices').then(resp=>resp.json()).then(devices=>{
+  for(const d of devices) $('device').add(new Option(d.label,d.id))
+  connect()
+}).catch(()=>{state='offline';render()})

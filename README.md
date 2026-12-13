@@ -2,6 +2,10 @@
 
 Linux 与 Rockchip 边缘设备的轻量监测工具。目标机只运行一个 C++17 进程，按行输出 JSON。无需相机应用、厂商 SDK 或额外的内核模块。
 
+[网页使用和接入设备](web/README.md) · [验收标准](docs/acceptance.md) · [指标口径](docs/metrics.md) · [实测记录](docs/worklog.md)
+
+![在通用 Linux 虚拟机上用 EdgeScope 查看网络发送速率](docs/linux.png)
+
 ## 快速开始
 
 在 Linux 设备或开发机的仓库根目录运行 `make`，用本机 C++17 编译器构建 `build/edgescope`。在交叉编译环境中，通过 `CXX` 指定目标工具链的 g++，并选择独立的 `BUILD` 目录。
@@ -10,7 +14,13 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。目标机只运行一个 
 
 `make test` 运行本机单元测试。代码不需要 sudo，运行账号能读取的系统节点决定可用指标。不要为了得到缺失读数而开放调试接口。
 
-[阶段验收](docs/acceptance.md) · [实现记录](docs/worklog.md)
+在已构建的 Linux 本机运行 `node web/server.mjs`，再打开 [本机看板](http://127.0.0.1:18369/)。Windows 上可用 OpenSSH 从远程 Linux 设备取数，参阅[接入说明](web/README.md)。网页端用 Node.js 22 或更高版本及浏览器，不需要 npm 安装依赖。
+
+## 数据路径
+
+1. 目标机上的 `agent/main.cpp` 每秒采样。通用 Linux 数据来自 `agent/system.cpp`，Rockchip 扩展在 `agent/rockchip.cpp`。可直接将标准输出交给其他程序。
+2. 开发机上的 `web/relay.mjs` 按配置启动本机进程或 SSH 子进程，校验样本并维护有界的内存历史。相同设备配置下的浏览器标签页共用采集进程。
+3. `web/server.mjs` 通过本机 HTTP 和 SSE 推送，`web/public/` 显示概览、进程与线程、硬件与 I/O。浏览器关闭后按需释放采集器。目标设备无需开放新的监听端口。
 
 ## 选择观察对象
 
@@ -22,8 +32,6 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。目标机只运行一个 
 | `--unit example.service` | 读取 system.slice 下的 cgroup.procs，支持常见 v2 和 v1 systemd 目录。 |
 
 一次只用一种选择器，省略时只看系统。服务按直接成员读取，嵌套子组不递归。每次输出最多 32 个进程和合计 256 个线程，超限标记 truncated。目标消失或无权限时仍有系统样本。
-
-[指标与时间口径](docs/metrics.md)
 
 ## Rockchip 自动发现
 

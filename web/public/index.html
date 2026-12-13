@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EdgeScope · Linux 性能监测</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><img src="/logo.svg" alt="" width="32" height="32">EdgeScope</div>
+  <div class="navTitle">性能监测</div>
+  <nav aria-label="监测页面">
+    <a href="#overview" data-page="overview"><i data-icon="grid"></i>运行概览</a>
+    <a href="#tasks" data-page="tasks"><i data-icon="list"></i>进程与线程</a>
+    <a href="#hardware" data-page="hardware"><i data-icon="chip"></i>硬件与 I/O</a>
+  </nav>
+  <div class="deviceInfo"><div class="micro">当前设备</div><b id="node">—</b>
+    <div id="kernel">等待连接</div><div id="arch"></div>
+    <span><i data-icon="shield"></i>只读采集</span>
+  </div>
+</aside>
+<div class="workspace">
+  <header>
+    <label class="picker"><i data-icon="device"></i><select id="device" aria-label="选择设备"></select><i data-icon="down"></i></label>
+    <div class="live"><b id="signal"></b><span id="status" role="status">正在连接</span><time id="now">--:--:--</time></div>
+  </header>
+  <main>
+    <div class="headline">
+      <div><h1 id="title">运行概览</h1><p id="subtitle">正在读取 Linux 设备信息</p></div>
+      <div class="actions"><button id="pause" title="冻结当前页面，后台仍在采样" disabled><i data-icon="pause"></i>暂停刷新</button><button id="export" disabled><i data-icon="save"></i>导出 CSV</button></div>
+    </div>
+    <div id="notice" hidden role="status"></div>
+    <div class="stack" id="overview">
+      <section id="cards" aria-label="选择趋势指标"></section>
+      <div class="split">
+        <section class="panel plotPanel">
+          <div class="row"><h2 id="plotTitle">CPU 趋势</h2>
+            <div id="ranges"><button data-seconds="60" class="selected">1 分钟</button><button data-seconds="300">5 分钟</button><button data-seconds="900">15 分钟</button></div></div>
+          <div class="plot"><canvas id="graph" role="img" aria-label="最近的采样趋势"></canvas><span id="blank">等待有效样本</span><output id="tip" hidden></output></div>
+          <div id="summary"></div>
+        </section>
+        <section class="panel cores"><div class="row"><h2>处理器</h2><span class="pill" id="count">—</span></div>
+          <div id="coreRows"></div><div class="facts" id="socRows"></div>
+        </section>
+      </div>
+      <div class="split">
+        <section class="panel"><div class="row"><h2>目标进程</h2><a href="#tasks">查看线程 <i data-icon="arrow"></i></a></div>
+          <div id="overviewTasks" class="scroll"></div>
+        </section>
+        <section class="panel"><div class="row"><h2 id="pathHeading">设备活动</h2><a href="#hardware">详情 <i data-icon="arrow"></i></a></div>
+          <div id="paths"></div>
+        </section>
+      </div>
+    </div>
+    <div class="stack" id="tasks" hidden>
+      <section class="panel"><div class="row"><h2>进程</h2><span class="sub" id="filter"></span></div>
+        <div id="processes" class="scroll"></div><p>单进程 CPU 以一个逻辑核为 100%。选择进程查看其线程。</p></section>
+      <section class="panel"><div class="row"><h2>线程调度</h2><span id="parent" class="sub"></span></div>
+        <div id="threads" class="scroll"></div><p>运行和就绪等待取自 schedstat。就绪等待不包含 I/O 阻塞，内核关闭等待统计时可能持续为零。</p></section>
+    </div>
+    <div class="stack" id="hardware" hidden>
+      <div class="half">
+        <section class="panel"><h2>内存</h2><div id="memory" class="facts"></div></section>
+        <section class="panel"><h2>温度传感器</h2><div id="thermal" class="facts"></div></section>
+      </div>
+      <section class="panel"><div class="row"><h2>SoC 频率与负载</h2><span class="sub" id="model"></span></div><div class="scroll" id="devices"></div><p id="hwNotes"></p></section>
+      <section class="panel"><h2>ISP 输出通路</h2><div class="scroll" id="isp"></div><p>帧率按驱动计数差分，丢帧为累计计数。应用端编码和推理速率需另行测量。</p></section>
+      <div class="half">
+        <section class="panel"><h2>块设备吞吐</h2><div id="disks" class="scroll"></div></section>
+        <section class="panel"><h2>网络吞吐</h2><div id="net" class="scroll"></div></section>
+      </div>
+    </div>
+    <footer><span>EdgeScope · 只读监测</span><span>1 秒采样 · 最近 15 分钟 · — 表示暂无有效读数</span></footer>
+  </main>
+</div>
+</body></html>

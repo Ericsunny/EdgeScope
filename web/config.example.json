@@ -1,0 +1,17 @@
+{
+  "devices": [
+    {
+      "id": "board",
+      "label": "边缘设备 A",
+      "ssh": "my-board",
+      "binary": "/opt/edgescope/edgescope",
+      "target": { "unit": "example.service" }
+    },
+    {
+      "id": "lab",
+      "label": "Linux 开发机",
+      "ssh": "my-linux",
+      "binary": "/opt/edgescope/edgescope"
+    }
+  ]
+}

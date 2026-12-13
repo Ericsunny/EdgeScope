@@ -1,0 +1,66 @@
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+import { profiles, Relay } from './relay.mjs'
+
+export const address = '127.0.0.1'
+export const port = 18369
+const host = address+':'+port
+const origin = 'http://'+host
+
+export function createMonitor(devices, factory=profile=>new Relay(profile)) {
+  const inventory = JSON.stringify([...devices.values()].map(({id,label})=>({id,label})))
+  const relays = new Map([...devices].map(([id,d])=>[id,factory(d)]))
+  const assets = new Map()
+  for (const [name,mime] of [['index.html','text/html'],['style.css','text/css'],
+      ['app.js','text/javascript'],['logo.svg','image/svg+xml']]) {
+    const file = readFileSync(new URL('./public/'+name,import.meta.url))
+    assets.set(name==='index.html'?'/':'/'+name,{file,mime})
+  }
+  const server = createServer((req,res)=>{
+    const reply = (status,body='',mime='text/plain')=>{
+      res.writeHead(status,{'Content-Type':mime+'; charset=utf-8'})
+      res.end(body)
+    }
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+    res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    const h=req.headers
+    if (h.host!==host || (h.origin && h.origin!==origin)) return reply(403)
+    if (req.method!=='GET') return reply(405)
+    if (['cross-site','same-site'].includes(h['sec-fetch-site']) &&
+        !(req.url==='/' && h['sec-fetch-mode']==='navigate')) return reply(403)
+    if (req.url==='/devices') return reply(200,inventory,'application/json')
+    const asset=assets.get(req.url)
+    if (asset) return reply(200,asset.file,asset.mime)
+    const match=/^\/stream\/([A-Za-z0-9._-]+)$/.exec(req.url)
+    const relay=match && relays.get(match[1])
+    if (!relay) return reply(404)
+    if (relay.clients.size>=8) return reply(503)
+    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'})
+    relay.join(res)
+  })
+  server.shutdown=()=>{
+    server.close()
+    for (const r of relays.values()) {
+      for (const client of r.clients) client.end()
+      r.clients.clear()
+      r.stop()
+    }
+  }
+  return server
+}
+
+if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2)
+  if (args.length && (args.length!==2 || args[0]!=='--config'))
+    throw Error('Usage: node web/server.mjs [--config devices.json]')
+  const config = args.length ? JSON.parse(readFileSync(args[1],'utf8').replace(/^\uFEFF/,''))
+    : {devices:[{id:'linux',label:'Local Linux',local:true}]}
+  const server=createMonitor(profiles(config))
+  server.listen(port,address,()=>console.log('EdgeScope  '+origin))
+  process.once('SIGINT',server.shutdown)
+  process.once('SIGTERM',server.shutdown)
+}

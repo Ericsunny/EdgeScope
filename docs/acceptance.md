@@ -10,3 +10,11 @@
 | P04 | 本机网页和 SSH 传输 | 可切换已配置设备。不同设备隔离，同一设备多页共享采集。断线提示、自动重连、末页退出、历史趋势和导出可验。只监听本机，网页不能传入任意 SSH 命令。 |
 
 首版默认 1 Hz。观察基础采集在单核 2% CPU、10 MiB RSS 参考线下的表现。采集器本体、SSH 进程和浏览器分开计量。单次短测不代表所有 SoC 和负载。
+
+## 如何复验
+
+先在 Linux 仓库根目录执行 `make -j2 test CXXFLAGS="-O2 -Werror"`，构建并运行 C++ 测试。再执行 `node --test web/test.mjs`，在 Linux 上附带检查真实采集器输出和退出。每次推送的构建记录见 [GitHub Actions](https://github.com/Ericsunny/EdgeScope/actions/workflows/check.yml)。
+
+实机部分按[接入说明](../web/README.md)选择一个普通 Linux 设备和一个有对应传感器的 Rockchip 设备。用两个标签页复核共享和释放，检查硬件数据是否与可读节点一致，并将 CSV 的 session、seq、mono_ms 与断线状态比对。只在独立的测试连接上做断开实验。
+
+2026-12-13 的 P01 至 P04 功能检查均通过，[实测记录](worklog.md)区分了虚拟机、主机测试与 RK3568 的结论。RK3588、多种发行版、长时稳定性和真实网络故障恢复未做硬件验收。

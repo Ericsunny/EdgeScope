@@ -1,0 +1,142 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { EventEmitter, once } from 'node:events'
+import { PassThrough } from 'node:stream'
+import { request } from 'node:http'
+import { setTimeout as wait } from 'node:timers/promises'
+import { profiles, point, Relay } from './relay.mjs'
+import { createMonitor, port } from './server.mjs'
+
+const device={id:'test', label:'Example', ssh:'example', binary:'/opt/edgescope'}
+const make=d=>profiles({devices:[d]})
+const profile=make(device).get('test')
+function sample(seq=1) {
+  return {schema:'edgescope/1',seq,mono_ms:seq*1000,host:{arch:'fixture'},
+    linux:{cpu_pct:seq===1?null:12,memory:{MemTotal_kib:1000,MemAvailable_kib:250},
+      cores:[],thermal:[],disks:[],network:[],target:{items:[]}},rockchip:null}
+}
+function child(){
+  const p=Object.assign(new EventEmitter(),{exitCode:null,kill(){p.exitCode=0}})
+  for (const k of ['stdin','stdout','stderr']) p[k]=new PassThrough()
+  p.stdin.once('finish',()=>{p.exitCode=0;p.emit('close')})
+  return p
+}
+function client(){
+  return Object.assign(new EventEmitter(),{frames:[],writableLength:0,write(s){this.frames.push(s)}})
+}
+
+test('profiles are fixed local selections, with safe remote command arguments',()=>{
+  const selected = make({...device,target:{unit:'demo.service'}}).get('test')
+  assert.equal(selected.run.at(-1),'exec nice -n 10 /opt/edgescope --pipe --unit demo.service')
+  assert(profile.run.includes('StrictHostKeyChecking=yes'))
+  for (const change of [{id:'a/b'},{ssh:'-v'},{ssh:'dev ice'},{binary:'relative/agent'},
+    {target:{pid:-1}},{target:{tid:'1'}},{target:{name:'bad;name'}},{target:{unit:'../a.service'}},
+    {target:{pid:1,tid:1}},{binary:'/tmp/app\nid'},{local:true}])
+    assert.throws(()=>make({...device,...change}))
+  assert.throws(()=>profiles({devices:[device,device]}))
+})
+
+test('native agent streams through a local relay and exits on EOF',
+    {skip:process.platform!=='linux',timeout:10000},async()=>{
+  const p=make({id:'linux',label:'Linux',local:true}).get('linux')
+  const r=new Relay(p,undefined,{idle:20,retry:5000})
+  const sub=client()
+  try {
+    r.join(sub)
+    const child=r.child
+    const done=once(child,'close')
+    for (let n=0;n<100 && r.history.length<2 && r.state!=='offline';++n) await wait(50)
+    assert.equal(r.state,'live')
+    assert(r.history.length>=2)
+    assert.equal(r.history[0].cpu,null)
+    assert(r.history[1].mono>r.history[0].mono)
+    sub.emit('close')
+    assert.deepEqual(await done,[0,null])
+    assert.equal(r.child,null)
+  } finally {r.stop()}
+})
+test('rates keep missing samples distinct from zero, with peak across available cores',()=>{
+  const s=sample()
+  let p=point(s,0,'a')
+  assert.deepEqual([p.cpu,p.ram,p.npu,p.temp,p.rx],[null,75,null,null,null])
+  s.rockchip={npu:[{pct:0},{pct:13}],clocks:[],isp:[]}
+  s.linux.thermal=[{celsius:24.5},{celsius:28}]
+  s.linux.network=[{name:'lo',rx_Bps:999},{name:'eth0',rx_Bps:0}]
+  p=point(s,0,'a')
+  assert.deepEqual([p.npu,p.temp,p.rx],[13,28,0])
+  s.linux.disks=[{read_Bps:2048,write_Bps:0}]
+  assert.equal(point(s,0,'a').reads,2)
+  s.linux.disks.push({read_Bps:2048,write_Bps:0})
+  assert.equal(point(s,0,'a').reads,null)
+  assert.throws(()=>point({...s,schema:'unknown'}))
+})
+test('one collector per profile, UTF-8 chunking, reconnect and last-tab release',async()=>{
+  const started=[]
+  const r=new Relay(profile,()=>{const p=child();started.push(p);return p},{retry:10,idle:15})
+  const a=client(),b=client()
+  try {
+    r.join(a)
+    r.join(b)
+    assert.equal(started.length,1)
+    const line=Buffer.from(JSON.stringify({...sample(),note:'采样'})+'\n')
+    const i=line.indexOf('采样')+1
+    started[0].stdout.write(line.subarray(0,i))
+    assert.equal(r.history.length,0)
+    started[0].stdout.write(line.subarray(i))
+    assert.equal(r.latest.note,'采样')
+    a.emit('close')
+    assert(!started[0].stdin.writableEnded)
+    started[0].stdout.write('{"corrupt"}\n')
+    assert.equal(r.state,'offline')
+    assert.equal(r.latest,null)
+    assert.match(b.frames.at(-1),/offline/)
+    await wait(35)
+    assert.equal(started.length,2)
+    started[1].stdout.write(JSON.stringify(sample())+'\n')
+    assert.equal(r.state,'live')
+    assert.notEqual(r.history[0].session,r.history[1].session)
+    started[0].stdout.write(line)
+    assert.equal(r.history.length,2)
+    b.emit('close')
+    await wait(35)
+    assert(started[1].stdin.writableEnded)
+    assert.equal(r.child,null)
+  } finally {r.stop()}
+})
+test('silent collector goes offline and bounded history expires',async()=>{
+  const r=new Relay(profile,child,{first:15,retry:500})
+  try {
+    r.join(client())
+    await wait(40)
+    assert.equal(r.state,'offline')
+    const now=Date.now()
+    r.history=Array.from({length:1000},(_,i)=>({at:now-1000+i}))
+    r.prune(now)
+    assert.equal(r.history.length,901)
+    r.prune(now+900001)
+    assert.equal(r.history.length,0)
+  } finally {r.stop()}
+})
+test('HTTP is read only, keeps profile paths private and rejects unknown hosts and routes',async()=>{
+  const server=createMonitor(make(device))
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const get=(path,headers={},method='GET')=>new Promise((resolve,reject)=>{
+    request({hostname:'127.0.0.1',port:server.address().port,path,method,
+      headers:{Host:'127.0.0.1:'+port,...headers}},res=>{
+      let body=''
+      res.on('data',chunk=>body+=chunk)
+      res.on('end',()=>resolve([res.statusCode,body]))
+    }).on('error',reject).end()
+  })
+  try{
+    assert.deepEqual(await get('/devices'),[200,'[{"id":"test","label":"Example"}]'])
+    assert.equal((await get('/'))[0],200)
+    assert.equal((await get('/',{Host:'different'}))[0],403)
+    assert.equal((await get('/devices',{Origin:'https://different.example'}))[0],403)
+    assert.equal((await get('/stream/test',{'Sec-Fetch-Site':'cross-site'}))[0],403)
+    assert.equal((await get('/stream/unknown'))[0],404)
+    assert.equal((await get('/stream/test',{},'POST'))[0],405)
+    assert.equal((await get('/../config.example.json'))[0],404)
+  } finally {server.shutdown()}
+})
