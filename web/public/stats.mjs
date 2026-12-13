@@ -1,5 +1,6 @@
 // Shared by the offline browser page and Node CLI. No filesystem or network here.
 export const fields={
+  interval_ms:'编码完成间隔 · ms',dq_interval_ms:'出队间隔 · ms',process_ms:'出队至编码完成 · ms',buffer_ms:'持有缓冲 · ms',
   cpu_pct:'CPU · %',memory_pct:'内存 · %',npu_peak_pct:'NPU · %',temp_max_c:'最高温度 · °C',
   rx_KiB_s:'接收 · KiB/s',tx_KiB_s:'发送 · KiB/s',read_KiB_s:'读 · KiB/s',write_KiB_s:'写 · KiB/s',
   main_fps:'主路处理 · fps',accepted_hz:'检测接受 · Hz',age_ms:'结果年龄 · ms',
@@ -102,10 +103,43 @@ function switches(lines){
       describe(timeline.filter(x=>x.metric===k).map(x=>x.durationMs))]))}
 }
 
+export const frameHeader='epoch,frame_seq,driver_sequence,buffer_index,buffer_flags,driver_timestamp_ns,dq_mono_ns,encode_done_mono_ns,input_return_mono_ns,qbuf_done_mono_ns,input_dmabuf,completed'
+function frames(lines){
+  check(lines[0]===frameHeader,'帧记录无效')
+  const timeline=[],epochs=new Set()
+  let last
+  for(const line of lines.slice(1)){
+    const row=line.split(',')
+    check(row.length===12 && row.every(x=>/^\d{1,20}$/.test(x)&&BigInt(x)<=18446744073709551615n),'帧记录无效')
+    const [epoch,seq,driver,,,stamp,dq,end,ret,q,shared,done]=row.map(BigInt)
+    check([epoch,seq,driver].every(x=>x<=4294967295n)&&dq>0n&&shared<=1n&&done<=1n,'帧记录无效')
+    if(last && epoch!==last.epoch){
+      check(!epochs.has(epoch),'帧记录无效')
+      last=null
+    }
+    epochs.add(epoch)
+    if(last)check(seq>last.seq && dq>=last.dq,'帧记录无效')
+    const contiguous=!!last && seq===last.seq+1n && driver===(last.driver+1n)%4294967296n
+    if(done)check(end>=dq && q>=dq && (!shared || (ret>=end && q>=ret)),'帧记录无效')
+    if(done && contiguous && last.end)check(end>=last.end,'帧记录无效')
+    const ms=x=>Number(x)/1e6
+    timeline.push({epoch:Number(epoch),seq:Number(seq),driver:Number(driver),completed:!!done,
+      gap:!!last&&!contiguous,dqNs:String(dq),endNs:done?String(end):null,
+      stampNs:stamp?String(stamp):null,returnNs:ret?String(ret):null,qbufNs:q?String(q):null,
+      interval_ms:done&&contiguous&&last.end?ms(end-last.end):null,
+      dq_interval_ms:contiguous?ms(dq-last.dq):null,
+      process_ms:done?ms(end-dq):null,buffer_ms:done?ms(q-dq):null})
+    last={epoch,seq,driver,dq,end:done?end:0n}
+  }
+  return {kind:'frames',sessions:epochs.size,rows:timeline.length,timeline,
+    metrics:Object.fromEntries(['interval_ms','dq_interval_ms','process_ms','buffer_ms'].map(k=>[k,describe(timeline.map(p=>p[k]))]))}
+}
+
 export function parse(text){
   check(typeof text==='string' && text.length<=16*1024*1024,'记录文件超过 16 MiB')
   const lines=text.trim().split(/\r?\n/)
   check(lines.length>1 && lines.length<=100001,'需要 1 到 100000 条数据')
+  if(lines[0].startsWith('epoch,frame_seq,'))return frames(lines)
   return lines[0].startsWith('{')?switches(lines):snapshots(lines)
 }
 

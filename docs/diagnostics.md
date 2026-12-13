@@ -24,3 +24,9 @@ The new local snapshot v3 appends six reason counters, cooldown, writer pressure
 本地 v3 追加六项原因计数、冷却、写段器压力、监督器阻止时长及未决文件。兼容 v2 的已知禁止标志。缺少完整信息时显示未知。两个禁止原因可以同时计数，允许不等于已预留写段容量。旧录像服务可继续使用现有看板。
 
 Checks / 验证　Native packet length, identity and v2/v3 tests, web masks 0–3 and delayed apply passed on the host. 主机已验证包长、身份、新旧协议、标志 0–3 及控制延迟。
+
+## P14 · Analyze recorder frame timelines
+
+Load examples/frames.csv in Offline analysis or run `node tools/report.mjs examples/frames.csv`. Device-clock timestamps stay exact until subtraction. No cross-gap completion samples. The historical 3,816-frame S20 recording yielded 3,815 intervals. Frame 2805 took 19.133 ms from DQ to encoder completion, with a 42.391 ms interval since the previous completion. These figures include host work and cannot measure display latency.
+
+在离线分析导入 examples/frames.csv 或用上述命令。使用设备整型时间差，缺口两侧不连线。S20 历史数据 3816 帧得到 3815 个间隔，第 2805 帧出队至编码完成 19.133 ms，完成间隔 42.391 ms。包括应用处理，不代表显示延迟。

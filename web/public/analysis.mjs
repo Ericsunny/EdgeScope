@@ -42,7 +42,7 @@ async function load(){
 }
 function labels(){
   for(const [id,data] of [['an',A],['bn',B]]) if(data)
-    put(id,data.rows+T(' 条记录 · ')+(data.format==='s22'?T('旧格式无会话标识'):data.kind==='samples'?data.sessions+T(' 个会话'):data.threads+T(' 个线程')))
+    put(id,data.rows+T(' 条记录 · ')+(data.format==='s22'?T('旧格式无会话标识'):data.sessions!=null?data.sessions+T(' 个会话'):data.threads+T(' 个线程')))
   const keys=Object.keys(A.metrics).filter(k=>!B || B.metrics[k])
   $('metric').replaceChildren(...keys.map(k=>new Option(T(fields[k]),k)))
   return keys
@@ -89,6 +89,15 @@ function draw(){
   $('bar').hidden=!p
   if(!p){put('legend','');put('info','');return}
   // Keep original device timestamps below the proportional bar.
+  if(data.kind==='frames'){
+    put('traceTitle',T('逐帧时间线'))
+    const x=Math.max(p.process_ms??0,p.buffer_ms??0)
+    $('part').style.width=(x?100*p.process_ms/x:0)+'%'
+    put('legend','Epoch '+p.epoch+' · #'+p.seq+' · Driver '+p.driver+' · '+T('编码完成间隔 · ms')+' '+fmt(p.interval_ms))
+    put('info',T('出队间隔 · ms')+' '+fmt(p.dq_interval_ms)+' · '+T('出队至编码完成 · ms')+' '+fmt(p.process_ms)+
+      ' · '+T('持有缓冲 · ms')+' '+fmt(p.buffer_ms)+' · DQ '+p.dqNs+' → '+(p.endNs??'—')+' ns')
+    return
+  }
   const ratio=isTrace?(p.metric==='running_ms'?1:0):(p.ageMs?p.readyMs/p.ageMs:0)
   $('part').style.width=(100*ratio)+'%'
   if(isTrace){

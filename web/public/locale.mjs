@@ -1,5 +1,12 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "帧记录无效": "Invalid frame record",
+  "逐帧时间线": "Frame timeline",
+  "编码完成间隔 · ms": "Completion interval · ms",
+  "出队间隔 · ms": "DQ interval · ms",
+  "出队至编码完成 · ms": "DQ to encode completion · ms",
+  "持有缓冲 · ms": "Buffer held · ms",
+  "还可导入相机逐帧 CSV，按轮次与帧号查看完成间隔。": "Import frame CSV to inspect completion intervals by epoch and frame.",
   "新开段准入": "New segment admission",
   "监督器 / 录像器": "Supervisor / recorder",
   "待同步": "Applying",
