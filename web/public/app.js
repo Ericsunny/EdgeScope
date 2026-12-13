@@ -35,6 +35,10 @@ function element(tag,value,cls) {
 }
 
 const metrics={
+  fps:['主路处理','fps','device','#147ca8'],
+  hz:['检测接受','Hz','grid','#3464ac'],
+  age:['结果年龄','ms','npu','#9760c7'],
+  queue:['写入队列','KiB','list','#c3711a'],
   cpu:['CPU 负载','%','chip','#0c9284'],
   ram:['内存使用','%','memory','#376be0'],
   npu:['NPU 负载','%','npu','#8056d7'],
@@ -149,7 +153,8 @@ function chart(metric,small) {
   }
   let prev
   for(const p of data){
-    if (!finite(p[metric]) || prev?.session!==p.session || p.at-prev.at>3000) flush()
+    if (!finite(p[metric]) || prev?.session!==p.session || p.at-prev.at>3000 ||
+      (['fps','hz','age','queue'].includes(metric) && p.camera?.key!==prev?.camera?.key)) flush()
     if (finite(p[metric])) segment.push([x(p.at),y(p[metric])])
     prev=p
   }
@@ -256,13 +261,36 @@ function hardware(l,r) {
   table('net',['网卡','接收','发送'],(l?.network??[]).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
 }
 
+function cameraDetails(c) {
+  $('camera').hidden=!c
+  if (!c) return
+  const text=n=>finite(n)?String(n):'—'
+  const ms=n=>format(n,2,' ms')
+  const label={waiting:'等待业务快照',stalled:'快照超时',invalid:'数据不兼容',offline:'业务源已断开'}
+  put('camState',c.state==='live'?'PID '+c.pid+' · 快照 '+c.serial:label[c.state])
+  facts('detection',[['源帧 → 就绪',ms(c.ready)],['就绪 → 接受',ms(c.lag)],['接收 / 接受',text(c.received)+' / '+text(c.accepted)],
+    ['超龄拒绝',text(c.stale)],['阳性',text(c.positive)],['主路序号缺口',text(c.gaps)]])
+  facts('recording',[['预录',c.preroll==null?'—':c.preroll?'已就绪':'未就绪'],
+    ['RTSP 客户 / 滞后包',text(c.clients)+' / '+text(c.lagPackets)],['预览跳过',text(c.skipped)],
+    ['可用空间',format(c.free,0,' MiB')],['写入中',c.busy==null?'—':c.busy?'是':'否'],
+    ['队列峰值',finite(c.peak)?format(c.peak/1024,1,' KiB'):'—']])
+  facts('delivery',[['封段 / 失败',text(c.sealed)+' / '+text(c.failed)],['交付 / 待交付',text(c.delivery)+' / '+text(c.pending)],
+    ['交付错误 / 重试',text(c.errors)+' / '+text(c.retries)],['拒绝开段',text(c.refused)],
+    ['编码 / 归还失败',text(c.encoder)+' / '+text(c.returns)],['恢复次数',text(c.recovery)]])
+  put('camNote',c.state==='live'?'结果年龄取最近一次有效接受的快照，速率按业务时间差分。分段探针未由本工具启动。':
+    '相机业务暂无有效数据。系统与硬件采集独立运行。')
+}
+
 function overview(l,r,current) {
   const cores=l?.cores??[]
   const mem=l?.memory
   const freq=k=>mhz(r?.clocks.find(c=>c.kind===k)?.mhz)
-  if(l) setupCards(['cpu','ram',r?'npu':'rx',l.thermal.length?'temp':'tx'])
+  const c=current?.camera
+  cameraDetails(c)
+  if(l) setupCards(['cpu','ram',r?'npu':'rx',l.thermal.length?'temp':'tx',...(c?['fps','hz','age','queue']:[])])
   else if(!keys.length) setupCards(['cpu','ram','rx','tx'])
   const meta={
+    fps:'完成帧 · '+format(c?.seconds,1,' 秒窗口'),hz:'已接受结果 / 秒',age:'源帧 → 主进程接受',queue:'已入队的有效载荷',
     cpu:cores.length+' 个逻辑核', ram:gib(mem?.MemAvailable_kib)+' 可用',
     temp:(l?.thermal??[]).find(t=>t.celsius===current?.temp)?.name??'温区未报告',
     npu:freq('npu')+(r?.npu?.length>1?' · 最忙核心':''),
@@ -272,7 +300,7 @@ function overview(l,r,current) {
     const key=b.dataset.key
     b.setAttribute('aria-pressed',String(key===selected))
     let val=current?.[key],unit=metrics[key][1]
-    if(unit==='KiB/s' && val>=1024){val/=1024;unit='MiB/s'}
+    if((unit==='KiB/s' || unit==='KiB') && val>=1024){val/=1024;unit=unit.replace('KiB','MiB')}
     put('value-'+key,format(val))
     put('unit-'+key,unit)
     put('detail-'+key,l?meta[key]:'等待设备采样')
@@ -355,9 +383,16 @@ $('pause').onclick=()=>{
 }
 $('export').onclick=()=>{
   const fields=['seq','mono','cpu','ram','npu','temp','rx','tx','reads','writes']
-  const headers='time_utc,session,seq,mono_ms,cpu_pct,memory_pct,npu_peak_pct,temp_max_c,rx_KiB_s,tx_KiB_s,read_KiB_s,write_KiB_s'
-  const csv=[headers,...windowRows().map(p=>[new Date(p.at).toISOString(),p.session,
-    ...fields.map(k=>finite(p[k])?p[k]:'')].join(','))].join('\r\n')
+  let headers='time_utc,session,seq,mono_ms,cpu_pct,memory_pct,npu_peak_pct,temp_max_c,rx_KiB_s,tx_KiB_s,read_KiB_s,write_KiB_s'
+  const data=windowRows(), camera=data.some(p=>p.camera)
+  if(camera) headers+=',main_fps,accepted_hz,age_ms,ready_ms,lag_ms,queue_bytes,stale,gaps,encoder_failures,return_failures,result_source_ns,result_ready_ns,result_accept_ns'
+  const csv=[headers,...data.map(p=>{
+    const c=p.camera??{}
+    const cells=fields.map(k=>p[k])
+    if(camera) cells.push(p.fps,p.hz,p.age,c.ready,c.lag,c.queue,c.stale,c.gaps,c.encoder,c.returns,
+      c.result?.source,c.result?.ready,c.result?.accept)
+    return [new Date(p.at).toISOString(),p.session,...cells.map(x=>finite(x)?x:'')].join(',')
+  })].join('\r\n')
   const link=element('a')
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
   link.href=url

@@ -36,6 +36,26 @@ test('profiles are fixed local selections, with safe remote command arguments',(
   assert.throws(()=>profiles({devices:[device,device]}))
 })
 
+test('camera failure does not interrupt generic samples or multiply readers',()=>{
+  const children=[]
+  const p=make({...device,camera:{binary:'/opt/monitor'}}).get('test')
+  const relay=new Relay(p,()=>{const c=child();children.push(c);return c})
+  try {
+    relay.join(client())
+    relay.join(client())
+    assert.equal(children.length,2)
+    children[1].stdout.write('malformed\n')
+    children[0].stdout.write(JSON.stringify(sample())+'\n')
+    assert.equal(relay.history.at(-1).camera.state,'invalid')
+    children[1].emit('close')
+    children[0].stdout.write(JSON.stringify(sample(2))+'\n')
+    assert.equal(relay.history.at(-1).camera.state,'offline')
+    assert.equal(relay.history.at(-1).cpu,12)
+    assert.equal(relay.state,'live')
+  } finally {relay.stop()}
+  assert(children.every(x=>x.stdin.writableEnded))
+})
+
 test('native agent streams through a local relay and exits on EOF',
     {skip:process.platform!=='linux',timeout:10000},async()=>{
   const p=make({id:'linux',label:'Linux',local:true}).get('linux')

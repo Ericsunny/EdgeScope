@@ -1,3 +1,4 @@
+import {Camera} from './camera.mjs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -39,7 +40,17 @@ export function profiles(config) {
       '-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','-o','ConnectTimeout=6',
       '-o','ServerAliveInterval=5','-o','ServerAliveCountMax=2',d.ssh,
       ['exec','nice','-n','10',binary,...args].join(' ')]
-    devices.set(d.id, {id:d.id, label:d.label, run})
+    let camera
+    if (d.camera!==undefined) {
+      const path=d.camera?.binary
+      const pid=d.camera?.supervisor
+      if (typeof path!=='string' || !safePath.test(path) || path.includes('..') ||
+          (pid!==undefined && (!Number.isInteger(pid) || pid<1 || pid>2147483647)))
+        throw Error('Invalid camera monitor path or supervisor')
+      const flags=pid===undefined?['--dashboard']:['--supervisor',String(pid)]
+      camera=local?[path,...flags]:[...run.slice(0,-1),['exec','nice','-n','10',path,...flags].join(' ')]
+    }
+    devices.set(d.id, {id:d.id, label:d.label, run,camera})
   }
   return devices
 }
@@ -74,48 +85,20 @@ export function point(s, at, session) {
 }
 
 const encode = (event, data) => 'event: '+event+'\ndata: '+JSON.stringify(data)+'\n\n'
-export class Relay {
-  constructor(profile, open=launch, times={}) {
-    this.profile = profile
-    this.open = open
-    this.times = {idle:2000, retry:1500, first:10000, stale:5000, ...times}
-    this.clients = new Set()
-    this.history = []
-    this.state = 'connecting'
-    this.fails = 0
-  }
-  join(res) {
-    clearTimeout(this.idle)
-    this.clients.add(res)
-    this.prune(Date.now())
-    const snap = {history:this.history, state:this.state, latest:this.latest}
-    res.write('retry: 2000\n\n'+encode('snapshot',snap))
-    res.once('close',()=>{
-      this.clients.delete(res)
-      if (!this.clients.size) {
-        clearTimeout(this.retry)
-        this.retry = null
-        this.idle = setTimeout(()=>this.stop(),this.times.idle)
-      }
-    })
-    if (!this.child && !this.retry) this.start()
-  }
-  send(event, data) {
-    const frame = encode(event,data)
-    for (const res of this.clients) {
-      if (res.writableLength > 512*1024) res.destroy()
-      else res.write(frame)
-    }
-  }
-  prune(at) {
-    while (this.history.length && (this.history.length>901 || at-this.history[0].at>900000))
-      this.history.shift()
+class Feed {
+  constructor(command,open,times,consume,offline) {
+    this.command=command
+    this.open=open
+    this.times=times
+    this.consume=consume
+    this.offline=offline
+    this.fails=0
+    this.child=null
   }
   detach() {
     clearTimeout(this.watch)
     const child = this.child
     this.child = null
-    this.latest = null
     if (!child) return
     child.stdin.end()
     if (child.exitCode===null && child.signalCode==null) {
@@ -126,25 +109,24 @@ export class Relay {
   }
   stop() {
     clearTimeout(this.retry)
-    clearTimeout(this.idle)
     this.retry = null
     this.detach()
-    this.state = 'connecting'
+    this.enabled = false
     this.fails = 0
   }
   start() {
     this.retry = null
-    if (!this.clients.size || this.child) return
-    const child = this.child = this.open(this.profile.run)
+    this.enabled=true
+    if (this.child) return
+    const child = this.child = this.open(this.command)
     const session = randomUUID().slice(0,12)
-    let pending = '', lastSeq = 0, lastTime = -1
+    let pending = ''
     const decoder = new StringDecoder('utf8')
     const fail = () => {
       if (this.child !== child) return
       this.detach()
-      this.state = 'offline'
-      this.send('status',this.state)
-      if (this.clients.size) {
+      this.offline()
+      if (this.enabled) {
         const delay = Math.min(15000,this.times.retry*2**Math.min(5,this.fails++))
         this.retry = setTimeout(()=>this.start(),delay)
       }
@@ -165,22 +147,88 @@ export class Relay {
         if (!line.trim()) continue
         try {
           if (line.length>524288) return fail()
-          const packet = JSON.parse(line)
-          const p = point(packet,Date.now(),session)
-          if (p.seq<=lastSeq || p.mono<=lastTime) return fail()
-          lastSeq=p.seq
-          lastTime=p.mono
-          if (this.history.at(-1)?.at>p.at) this.history=[]
-          this.history.push(p)
-          this.prune(p.at)
-          this.latest = packet
-          this.state = 'live'
+          this.consume(line,session)
           this.fails = 0
           clearTimeout(this.watch)
           this.watch = setTimeout(fail,this.times.stale)
-          this.send('sample',{point:p,packet})
         } catch { return fail() }
       }
     })
+  }
+}
+
+export class Relay {
+  constructor(profile, open=launch, times={}) {
+    this.profile = profile
+    this.open = open
+    this.times = {idle:2000, retry:1500, first:10000, stale:5000, ...times}
+    this.clients = new Set()
+    this.history = []
+    this.state = 'connecting'
+    this.input=new Feed(profile.run,open,this.times,(line,session)=>this.sample(line,session),()=>{
+      this.state='offline'
+      this.latest=null
+      this.send('status',this.state)
+    })
+    if (profile.camera) {
+      this.camera=new Camera()
+      this.monitor=new Feed(profile.camera,open,this.times,
+        line=>this.camera.read(line),()=>this.camera.reset('offline'))
+    }
+  }
+  get child(){return this.input.child}
+  join(res) {
+    clearTimeout(this.idle)
+    this.clients.add(res)
+    this.prune(Date.now())
+    const snap = {history:this.history, state:this.state, latest:this.latest}
+    res.write('retry: 2000\n\n'+encode('snapshot',snap))
+    res.once('close',()=>{
+      this.clients.delete(res)
+      if (!this.clients.size) {
+        this.idle = setTimeout(()=>this.stop(),this.times.idle)
+      }
+    })
+    if (!this.input.enabled) this.input.start()
+    if (this.monitor && !this.monitor.enabled) this.monitor.start()
+  }
+  send(event, data) {
+    const frame = encode(event,data)
+    for (const res of this.clients) {
+      if (res.writableLength > 512*1024) res.destroy()
+      else res.write(frame)
+    }
+  }
+  prune(at) {
+    while (this.history.length && (this.history.length>901 || at-this.history[0].at>900000))
+      this.history.shift()
+  }
+  stop() {
+    clearTimeout(this.idle)
+    this.input.stop()
+    this.monitor?.stop()
+    this.camera?.reset()
+    this.latest=null
+    this.state='connecting'
+  }
+  sample(line,session) {
+    const packet=JSON.parse(line)
+    const p=point(packet,Date.now(),session)
+    const last=this.history.at(-1)
+    if (last?.session===session && (p.seq<=last.seq || p.mono<=last.mono))
+      throw Error('Non-monotonic input')
+    if (this.camera) {
+      const c=p.camera=this.camera.current(p.at,p.mono)
+      p.fps=c.fps??null
+      p.hz=c.hz??null
+      p.age=c.age??null
+      p.queue=Number.isFinite(c.queue)?c.queue/1024:null
+    }
+    if (last?.at>p.at) this.history=[]
+    this.history.push(p)
+    this.prune(p.at)
+    this.latest=packet
+    this.state='live'
+    this.send('sample',{point:p,packet})
   }
 }
