@@ -17,6 +17,7 @@
     <label class="panel file">A　基线窗口<input type="file" id="a" accept=".csv,.ndjson"><span id="an">先选择一份采样记录</span></label>
     <label class="panel file">B　对照窗口<input type="file" id="b" accept=".csv,.ndjson"><span id="bn">可选，使用同类型记录</span></label>
   </div>
+  <label class="panel file">A 的独立标注（可选）<input type="file" id="truth" accept=".json"><span id="match"></span></label>
   <div id="error" role="alert" hidden></div>
   <section class="panel" id="summaryPanel" hidden>
     <div class="row"><h2>采样分布</h2><select id="metric" aria-label="指标"></select></div>

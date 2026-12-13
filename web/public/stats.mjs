@@ -1,5 +1,6 @@
 // Shared by the offline browser page and Node CLI. No filesystem or network here.
 export const fields={
+  even_opens:'偶相位开段数',odd_opens:'奇相位开段数',
   wait_ms:'锁申请至获得 · ms',hold_ms:'持锁 · ms',
   interval_ms:'编码完成间隔 · ms',dq_interval_ms:'出队间隔 · ms',process_ms:'出队至编码完成 · ms',buffer_ms:'持有缓冲 · ms',
   cpu_pct:'CPU · %',memory_pct:'内存 · %',npu_peak_pct:'NPU · %',temp_max_c:'最高温度 · °C',
@@ -205,6 +206,7 @@ export function parse(text){
   check(typeof text==='string' && text.length<=16*1024*1024,'记录文件超过 16 MiB')
   const lines=text.trim().split(/\r?\n/)
   check(lines.length>1 && lines.length<=100001,'需要 1 到 100000 条数据')
+  if(lines[0]==='seq,offset_ms,phase,hit,score,streak,pre_seq,decision0,decision1')return phases(lines.slice(1))
   if(lines[0].startsWith('epoch,frame_seq,'))return frames(lines)
   if(lines[0].startsWith('{')){
     const first=JSON.parse(lines[0])
@@ -282,4 +284,59 @@ export function incidents(data,limit){
   const tail=watch.flush()
   if(tail)windows.push(tail)
   return windows
+}
+
+// Match verified source instants against closed visibility intervals. Earliest
+// deadline first gives maximum cardinality for points vs intervals.
+export function replay(truth,data){
+  const bad='标注或交付记录无效'
+  check(truth?.schema==='edgescope/labels/1'&&data.kind==='events'&&truth.clock===data.clock&&
+    truth.session===data.session&&truth.source===data.source&&truth.complete===true&&
+    Array.isArray(truth.labels)&&truth.labels.length<=4096,bad)
+  const ids=new Set(), labels=truth.labels.map(p=>{
+    check(token(p?.id)&&!ids.has(p.id)&&stamp(p.start_ns)&&stamp(p.end_ns)&&
+      BigInt(p.start_ns)<=BigInt(p.end_ns),bad)
+    ids.add(p.id)
+    return {id:p.id,start:BigInt(p.start_ns),end:BigInt(p.end_ns)}
+  }).sort((a,b)=>Number(a.end-b.end))
+  const seen=new Set(), delivered=[],unverified=[],matched=[],extra=[]
+  for(const p of data.timeline){
+    if(p.name!=='delivery')continue
+    check(p.type==='event' && !seen.has(p.id) && typeof p.verified==='boolean' &&
+      stamp(p.source_ns)&&BigInt(p.source_ns)<=BigInt(p.mono_ns),bad)
+    seen.add(p.id)
+    if(!p.verified){unverified.push(p.id);continue}
+    delivered.push({id:p.id,t:BigInt(p.source_ns)})
+  }
+  check(delivered.length<=4096,bad)
+  delivered.sort((a,b)=>Number(a.t-b.t))
+  for(const p of delivered){
+    const idx=labels.findIndex(x=>x.start<=p.t&&p.t<=x.end)
+    if(idx<0)extra.push(p.id)
+    else matched.push({label:labels.splice(idx,1)[0].id,delivery:p.id})
+  }
+  return {session:data.session,source:data.source,matched,unverified,extra,missed:labels.map(x=>x.id),
+    recall:ids.size?matched.length/ids.size:null,precision:delivered.length?matched.length/delivered.length:null}
+}
+
+export function phases(lines){
+  const bad='相位回放记录无效'
+  const rows=lines.map(l=>l.split(','))
+  const tracks=[{id:0,opens:[],preroll:0},{id:1,opens:[],preroll:0}]
+  let last=-1,offset=-1
+  for(const row of rows){
+    const [seq,t,phase,hit,score,streak,pre,a,b]=row.map(cell)
+    check(row.length===9&&natural(seq)&&seq>last&&finite(t)&&t>=offset&&
+      phase===seq%2&&[0,1].includes(hit)&&finite(score)&&natural(streak)&&
+      Number.isSafeInteger(pre)&&natural(a)&&natural(b),bad)
+    last=seq
+    offset=t
+    for(const x of tracks){
+      const decision=x.id?b:a
+      if(decision===1)x.opens.push(seq)
+      if(decision===5)x.preroll++
+    }
+  }
+  return {kind:'phases',rows:rows.length,sessions:1,timeline:[],tracks,
+    metrics:{even_opens:describe([tracks[0].opens.length]),odd_opens:describe([tracks[1].opens.length])}}
 }

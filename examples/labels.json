@@ -1,0 +1,24 @@
+{
+  "schema": "edgescope/labels/1",
+  "source": "camera",
+  "clock": "monotonic",
+  "session": "trial-1",
+  "complete": true,
+  "labels": [
+    {
+      "id": "a",
+      "start_ns": "1",
+      "end_ns": "30"
+    },
+    {
+      "id": "b",
+      "start_ns": "10",
+      "end_ns": "15"
+    },
+    {
+      "id": "c",
+      "start_ns": "80",
+      "end_ns": "88"
+    }
+  ]
+}

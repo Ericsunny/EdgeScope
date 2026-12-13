@@ -1,6 +1,6 @@
 import {english} from '../web/public/locale.mjs'
 import {readFileSync,statSync} from 'node:fs'
-import {parse,compare,FrameWatch,frameHeader} from '../web/public/stats.mjs'
+import {parse,compare,FrameWatch,frameHeader,replay} from '../web/public/stats.mjs'
 import {createInterface} from 'node:readline'
 import {once} from 'node:events'
 
@@ -32,7 +32,11 @@ function read(path) {
 try {
   const args=process.argv.slice(2)
   if(args[0]==='--watch')await watch(args.slice(1))
-  else run(args)
+  else if(args[0]==='--replay'&&args.length===3){
+    if(statSync(args[1]).size>1024*1024)throw Error('Labels exceed 1 MiB')
+    const result=replay(JSON.parse(readFileSync(args[1],'utf8')),read(args[2]))
+    console.log(JSON.stringify(result,null,2))
+  }else run(args)
 } catch(error) {
   console.error(english(error.message))
   process.exitCode=2

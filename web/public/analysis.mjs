@@ -1,5 +1,5 @@
 import {T,setupLanguage} from './locale.mjs'
-import {fields,parse,compare,statistics,incidents} from './stats.mjs'
+import {fields,parse,compare,statistics,incidents,replay} from './stats.mjs'
 const $=id=>document.getElementById(id)
 const put=(id,text)=>$(id).textContent=text
 const fmt=n=>Number.isFinite(n)?String(+n.toFixed(4)):'—'
@@ -15,6 +15,7 @@ async function load(){
   const version=++revision
   $('save').disabled=$('summaryPanel').hidden=$('timePanel').hidden=$('error').hidden=true
   A=B=report=null
+  put('match','')
   const read=async id=>{
     const f=$(id).files[0]
     if (!f) return null
@@ -27,6 +28,12 @@ async function load(){
     const [first,second]=await Promise.all([read('a'),read('b')])
     if(version!==revision)return
     if(!first) throw Error(T('请先选择基线记录 A'))
+    const file=$('truth').files[0]
+    if(file){
+      if(file.size>1024*1024)throw Error(T('标注或交付记录无效'))
+      first.replay=replay(JSON.parse(await file.text()),first)
+      if(version!==revision)return
+    }
     if(second)compare(first,second)
     A=first
     B=second
@@ -62,6 +69,9 @@ function render(){
   }
   $('error').hidden=true
   report={schema:'edgescope/report/1',A,B}
+  const m=A.replay
+  if(m)put('match',T('匹配 / 漏录 / 额外 / 未验证')+' · '+[m.matched,m.missed,m.extra,m.unverified].map(x=>x.length).join(' / '))
+  if(A.kind==='phases')put('match',T('偶 / 奇开段源帧')+' · '+A.tracks.map(x=>x.opens.join(', ')||'—').join(' / '))
   if(B){
     const stat=$('stat').value
     try {
@@ -150,7 +160,7 @@ setupLanguage(()=>{
     draw()
   }else if ($('a').files.length || $('b').files.length) load()
 })
-for(const id of ['a','b']) $(id).onchange=load
+for(const id of ['a','b','truth']) $(id).onchange=load
 $('clear').onclick=()=>{$('b').value='';load()}
 $('metric').onchange=choose
 for (const id of ['stat','dir','limit','min']) $(id).oninput=render

@@ -54,3 +54,9 @@ Use `trace/locks.hpp` in a test build as in `tests/locks.cpp`. Give each thread 
 Use examples/control.ndjson in Offline analysis or the report CLI. One producer per file, one session, consecutive sequence from 1, decimal monotonic nanoseconds, up to 128 named series. Counters cannot rewind. Gauges and counters require consistent units, discrete events require IDs and are counted per stream. A lossless end marker is mandatory. The blind control fixture averaged 10 lux. Session, loss, unit and clock errors were rejected.
 
 离线分析或 CLI 导入 examples/control.ndjson。每份记录限单来源、单会话，序号从 1 连续递增，单调纳秒用十进制字符串，最多 128 个序列。计数器不可回退，瞬时量与计数器单位固定，离散事件带 ID 并按文件计数。必须有无丢失结束标志。窗帘示例均值 10 lux，跨会话、丢失、单位及时钟错误均被拒绝。
+
+## P19 · Match verified deliveries to independent labels
+
+Run `node tools/report.mjs --replay examples/labels.json examples/deliveries.ndjson` or load deliveries as A and select the label file. Use a complete independent observation with matching clock, session and producer. Match each verified source instant once to the earliest ending eligible inclusive window. Only set verified after confirming usable output externally. Synthetic counts were 2 matches, 1 missed, 1 extra and 1 unverified. Separately, 655 historical phase CSV rows gave even/odd opens of 0/1, 1/1 and 0/0 across three clips. These selected clips have no independent denominator.
+
+在离线页选交付流 A 和标注，或执行上方命令。完整独立标注须与输入时钟、会话和来源一致。已由外部确认可用的交付按源时刻匹配最早结束的可用闭区间，每项只匹配一次。合成数据匹配 2、漏录 1、额外 1、未验证 1。三段历史相位表共 655 行，偶/奇开段分别为 0/1、1/1、0/0。已筛选片段缺少独立人次分母，不能计算真实召回。

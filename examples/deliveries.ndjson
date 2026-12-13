@@ -1,0 +1,5 @@
+{"schema":"edgescope/event/1","session":"trial-1","source":"camera","clock":"monotonic","seq":1,"mono_ns":"1000000","name":"delivery","type":"event","id":"file0","source_ns":"12","verified":true}
+{"schema":"edgescope/event/1","session":"trial-1","source":"camera","clock":"monotonic","seq":2,"mono_ns":"2000000","name":"delivery","type":"event","id":"file1","source_ns":"20","verified":true}
+{"schema":"edgescope/event/1","session":"trial-1","source":"camera","clock":"monotonic","seq":3,"mono_ns":"3000000","name":"delivery","type":"event","id":"file2","source_ns":"81","verified":false}
+{"schema":"edgescope/event/1","session":"trial-1","source":"camera","clock":"monotonic","seq":4,"mono_ns":"4000000","name":"delivery","type":"event","id":"file3","source_ns":"90","verified":true}
+{"schema":"edgescope/event-end/1","source":"camera","session":"trial-1","count":4,"lost":0}

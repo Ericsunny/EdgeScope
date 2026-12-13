@@ -1,5 +1,12 @@
 // Translate authored interface strings only. Never rewrite telemetry or imported files.
 const translations={
+  "标注或交付记录无效": "Invalid labels or deliveries",
+  "相位回放记录无效": "Invalid phase replay",
+  "偶相位开段数": "Even-phase opens",
+  "奇相位开段数": "Odd-phase opens",
+  "A 的独立标注（可选）": "Independent labels for A (optional)",
+  "匹配 / 漏录 / 额外 / 未验证": "Matched / missed / extra / unverified",
+  "偶 / 奇开段源帧": "Even / odd opening frames",
   "业务事件无效或不完整": "Invalid or incomplete business event stream",
   "业务事件": "Business events",
   "业务事件单位或类型不同": "Incompatible event units or types",
