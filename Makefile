@@ -27,3 +27,21 @@ $(BUILD)/activity: tests/activity.cpp | $(BUILD)
 test: all $(BUILD)/tests $(BUILD)/activity
 	$(BUILD)/tests
 	$(BUILD)/edgescope --count 1 >/dev/null
+
+# Stage the two native programs only. Never install a service or change privileges.
+PREFIX ?= /usr/local
+BIN := $(DESTDIR)$(PREFIX)/bin
+
+.PHONY: install uninstall
+install: all
+	mkdir -p "$(BIN)"
+	test ! -e "$(BIN)/edgescope" && test ! -L "$(BIN)/edgescope"
+	test ! -e "$(BIN)/edgescope-trace" && test ! -L "$(BIN)/edgescope-trace"
+	install -m 0755 "$(BUILD)/edgescope" "$(BIN)/edgescope"
+	install -m 0755 "$(BUILD)/edgescope-trace" "$(BIN)/edgescope-trace"
+
+uninstall:
+	test ! -L "$(BIN)/edgescope" && test ! -L "$(BIN)/edgescope-trace"
+	cmp "$(BUILD)/edgescope" "$(BIN)/edgescope"
+	cmp "$(BUILD)/edgescope-trace" "$(BIN)/edgescope-trace"
+	rm -- "$(BIN)/edgescope" "$(BIN)/edgescope-trace"

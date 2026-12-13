@@ -47,3 +47,7 @@ The agent reads procfs and sysfs, then emits newline-delimited JSON. The worksta
 Run `make test` on Linux, then `node --test web/test.mjs tests/*.test.mjs` to exercise the gateway, adapters, trace handling and comparison rules. Perf access may be unavailable in CI. The live scheduler checks ran separately on a Linux VM.
 
 Tested on x86_64 Linux and an RK3568 target. Multi-core NPU data has parser coverage only. No RK3588 hardware result is claimed. See the [measurement guide](docs/guide.md) and detailed Chinese records for [P01–P04](docs/acceptance.md), [P05–P08](docs/next.md), [metrics](docs/metrics.md) and [verification](docs/worklog.md).
+
+## Installation and overhead
+
+Use `make install PREFIX="$HOME/.local/edgescope"` to stage the two native tools in a new private directory. The gateway runs from the source tree. See the [installation and removal instructions](docs/guide.md#install-into-a-private-directory) and [measured collector overhead](docs/validation.md).

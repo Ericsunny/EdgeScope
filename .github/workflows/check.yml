@@ -13,6 +13,13 @@ jobs:
           build/edgescope --count 3 --interval-ms 250 > "$RUNNER_TEMP/samples"
           node -e 'const rows=require("fs").readFileSync(process.argv[1],"utf8").trim().split("\n").map(JSON.parse);require("assert")(rows.length===3 && rows.every((s,i)=>s.schema==="edgescope/1" && s.seq===i+1 && (!i || s.mono_ms>rows[i-1].mono_ms)))' "$RUNNER_TEMP/samples"
 
-      - run: node --check web/public/app.js
+      - name: Stage and verify native executables
+        run: |
+          make install DESTDIR="$RUNNER_TEMP/stage"
+          "$RUNNER_TEMP/stage/usr/local/bin/edgescope" --count 2 --interval-ms 250
+          make uninstall DESTDIR="$RUNNER_TEMP/stage"
+          test ! -e "$RUNNER_TEMP/stage/usr/local/bin/edgescope"
+          test ! -e "$RUNNER_TEMP/stage/usr/local/bin/edgescope-trace"
+      - run: node --input-type=module --check < web/public/app.js
       - run: node --check web/public/analysis.mjs
       - run: node --test web/test.mjs tests/*.test.mjs

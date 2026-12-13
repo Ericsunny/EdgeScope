@@ -32,3 +32,13 @@ Completed frames and accepted results use application counters over 0.4 to 5.5 s
 - Compare the same workload and hardware. The report includes valid and missing counts, mean, nearest-rank P50/P95/P99, maximum, B minus A and change relative to the absolute baseline. Use the optional CLI rule `metric:stat:direction:limit:min` where direction is lower or higher, limit is percent regression and min is required per group. Exit codes are 0 for success, 1 for regression, 2 for invalid input and 3 for insufficient samples or a zero baseline. The controls on the page start with example thresholds.
 
 The Chinese and English interfaces use identical telemetry, CSV headers and report fields. Language changes do not alter target configuration or the active monitoring session.
+
+## Install into a private directory
+
+After a successful build, choose a new directory owned by your account. For example, `make install PREFIX="$HOME/.local/edgescope"` places both executables in its bin subdirectory. Use `"$HOME/.local/edgescope/bin/edgescope" --count 2` to verify the collector. The dashboard looks in build/edgescope by default. Point the local profile's binary field at the installed absolute path if you use a different location.
+
+For a staging tree, run `make install DESTDIR="$PWD/stage" PREFIX=/usr/local`. When packaging a cross-build, add the same BUILD and CXX arguments used to build it. Do not run an ARM program on an x86 host.
+
+Keep the original build products. To remove the personal installation use `make uninstall PREFIX="$HOME/.local/edgescope"` with the same build directory. Both installed files must match the original builds before removal. The Makefile refuses to replace existing files and does not remove directories. It installs no services or kernel changes. The workstation gateway runs directly from the source tree.
+
+For troubleshooting, verify that both computers have the expected binary digest and that the configured path survived reboot. An SSH error does not require restarting the monitored workload. [Validation and overhead](validation.md)
