@@ -84,6 +84,18 @@ With P1 and later, the 1 Hz core status, pre-roll, result age and available stor
 
 从 P1 开始，核心状态、预录、结果年龄和可用存储证据保持 1 Hz。仅在有客户端、事件、排队数据、写入活动或压力时遍历描述符。同一录像实例的开段、封段、失败或拒绝计数变化也触发一次检查。空闲详情为 null，不复用旧值。需要持续查看时，指定服务或监督器 PID 后使用 `--camera --camera-detail`，也可在原生网关配置中设置 `"cameraDetail": true`，代价是额外的描述符和 TCP 表访问。旧采集器省略该配置。
 
+## Process resources / 进程资源
+
+The camera diagnostics above are independent of the [process resource counters](resources.md). Starting at P23, a selected target gets a fresh thread total each tick and a cached numeric FD count every five seconds even when the camera is idle. CMA is system-wide. On a matching agent, add only the detail needed to a device profile with a target. Omit all three options on older devices.
+
+上面的相机诊断与[进程资源计数](resources.md)独立。P23 开始，选定目标每拍更新线程总数，即使相机空闲也每 5 秒计数并缓存数字 FD。CMA 属于整机。目标配置按需选用下列开关，旧采集器全部省略。
+
+| CLI | Profile / 配置 | Cost and scope / 开销与范围 |
+| --- | --- | --- |
+| `--fd-detail` | `"fdDetail": true` | Link classes and visible DMA objects every 5 s / 每 5 秒分类链接并统计可见 DMA 对象 |
+| `--task-detail` | `"taskDetail": true` | Each tick reads selected TID status and PID io / 每拍读取所列线程状态与进程 io |
+| `--pss` | `"pss": true` | One background rollup batch every 30 s in streams / 连续模式每 30 秒至多一批后台汇总 |
+
 ## Discovery and compact streams / 设备发现和紧凑传输
 
 P2 caches device names for thermal zones, disks, devfreq and ISP nodes. Discovery runs on the first sample and again on the first sample at least five seconds after the last refresh. New devices may appear one refresh later. Measurements are read each time, so a missing reading is never filled with the previous value. Process membership, threads and recorder descriptors are not cached.

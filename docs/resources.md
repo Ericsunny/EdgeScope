@@ -70,3 +70,38 @@ The relay tracks up to 32 PID/start pairs within a single feed. Ignore two initi
 These are investigation thresholds. A growing workload can be legitimate. A stable count can hide replacement of objects. The VM opened eight additional descriptors and released them. The 53-sample replay flagged samples 43–52, clearing on the second low observation. Fifteen board samples with all options on showed 17 objects throughout. This short run cannot rule out leaks. Tests cover cached samples, plateaus, resets, gaps, missing values and compact streams. Both dashboard languages were replayed on a separate local port.
 
 门槛只用于提示排查，业务扩张也会触发，计数稳定也可能发生对象替换。虚拟机增开八个 FD 再释放，53 拍回放中第 43–52 拍有提示，第二次独立低值解除。实板开启三项选配的 15 拍始终为 17 个对象，短测不能排除泄漏。测试覆盖缓存、平台、重置、间隙、缺测和紧凑传输。中英文页面在独立本机端口回放验证。
+
+## P28 · Board comparison / 实板对照
+
+2026-12-14 · RK3568 #68 · Linux 4.19.232 aarch64 · S26 v4 · GCC 9.3, C++17, -O2 · 100 ticks/s
+
+A is the installed P2 binary copied into tmpfs. B is the candidate built from the native sources in 6cdc522, unchanged by the P27 gateway and P28 evidence. SHA-256 follows in A/B order. The live gateway and recorder were left in place.
+
+A 是现役 P2 程序在内存盘的副本，B 使用 6cdc522 的原生代码构建。P27 只改网关和相关测试，P28 记录验收，两者均未改变采集器构建输入。下列 SHA-256 按 A/B 排列。未替换现役网关和录像服务。
+
+```text
+0459b15e88a167f974e5421fb58686cb0d54dd3550f8485acc585cfc32ebd5de
+17ed58e4e8a6e72fe0aa7b49c5d973e992fa232cdc6e35c9e91e38e56cec415b
+```
+
+Run each default profile in ABBA order. Use `nice -n 19 ./edgescope --interval-ms 1000 --count 15` for basic and add `--unit entrance30.service --camera` for camera. No client, active event or production probe. Follow the [P2 method](lightweight.md) for middle 12 s CPU, observed VmHWM at second 13, and nearest-rank p95 of `camera.now_ns / 1e6 - mono_ms` across 30 snapshots. Offsets exclude later serialization, transport and display. Bytes are standalone NDJSON, without SSH framing. The optional row adds all three process switches in one separate 15-sample run.
+
+基础与相机默认模式分别按 ABBA 顺序，nice 19，每轮 15 拍。无客户端、无在写事件，不挂载业务探针。沿用 P2 口径，按中间 12 秒的进程时钟和实际时长加权计算单核 CPU，第 13 秒读 VmHWM。各版合并 30 拍按最近秩算快照偏移 p95，不含后续序列化、传输和显示。字节数取独立 NDJSON，不含 SSH。选配行单独开启三个开关实测 15 拍。
+
+| Profile / 配置 | CPU % | HWM KiB | B/sample | p95 ms | v4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Basic A / 基础 | 0.416 | 3056 | 1812 | — | — |
+| Basic B / 基础 | 0.458 | 3192 | 1854 | — | — |
+| Camera A / 相机 | 0.999 | 3028 | 5050 | 53.79 | 30/30 |
+| Camera B / 相机 | 0.874 | 3216 | 5315 | 48.60 | 30/30 |
+| Camera B + options / 相机全选配 | 1.332 | 3464 | 6740 | 60.51 | 15/15 |
+
+Both defaults passed. The basic comparison differed by one tick and camera by three. These short runs do not establish a speedup. Camera B added 188 KiB observed HWM and about 265 B per record. The optional run exceeded the default 60 ms offset target, so keep heavy diagnostics off by default. During 153.397 s covering both comparisons the same healthy instance completed 4,602 frames and accepted 2,301 detections. Ready pre-roll, zero restarts, gaps, stale rejects, encode or return failures. No long-run, loaded-client or production replacement claim.
+
+两组默认配置通过。基础相差一个时钟计数，相机相差三个，短测不足以证明提速。相机 B 观测高水位增加 188 KiB，每条增加约 265 字节。选配全开超出默认 60 ms 偏移目标，保留按需开启。两组对照覆盖 153.397 秒，同一实例完成 4602 帧，接受 2301 条检测结果，预录就绪，重启、丢帧、超龄、编码与归还失败均为零。未验证长稳、客户端负载或生产替换。
+
+A separate syscall check followed only the temporary collector for three records per mode. Both opened three FD directories. Default vs all options showed 0/69 FD link reads, 0/17 fdinfo opens, 0/21 task status reads, 0/9 PID io attempts and 0/3 rollup opens. Neither opened full smaps. In the opt-in run the detector sampled in D at 1 Hz while accepted counters advanced. Finer spot reads showed S, R and D with rknpu_submit_ioctl observed. A periodic sample alone cannot establish a hang.
+
+另用系统调用跟踪只观察临时采集器，每种模式三拍，均打开三个 FD 目录。默认与全选配分别有 0/69 次 FD 链接读取、0/17 次 fdinfo、0/21 次线程状态、0/9 次进程 io 尝试、0/3 次汇总打开，两者均未打开完整 smaps。选配轮次中检测进程在 1 Hz 采样点均为 D，接受数持续推进。更细的抽查见 S、R、D 及 rknpu_submit_ioctl，仅凭定频快照不能认定卡死。
+
+[Sanitized measurements / 脱敏观测](resources-board.json) · [Recompute recorded checks / 复算记录](../tests/resources-board.test.mjs) · `node --test tests/resources-board.test.mjs`
