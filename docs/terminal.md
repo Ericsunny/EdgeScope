@@ -62,3 +62,13 @@ The gateway compares up to ten basic samples, the selected interval and up to te
 **Verified / 已验收** · Off/on/on/off, two 12 s windows each. External CPU 0.375% vs 0.416%, only one tick apart. Self-reported 0.353% and 0.378%, each within 0.064 percentage point of its external window. Peak 3220 KiB with accounting. No missed deadlines. Manual I/O-only selection in Chromium initially revealed an empty rate column from including the first sample. After correction, 5/5/6 samples gave 29.997/29.984/29.993 fps, 53.74/53.40/53.96 ms age and 0.294/0.341/0.385% CPU.
 
 关闭、开启、开启、关闭各取中间 12 秒。外部 0.375% 和 0.416%，仅差一个计时刻度。自报两轮为 0.353% 和 0.378%，与外测各差不到 0.064 个百分点，峰值 3220 KiB，无超期。浏览器单开 I/O 首轮暴露首条无基线导致整列为空，修复后上述三窗分别为 5、5、6 条。短窗差异不代表稳定增益。
+
+## P33 · Share basic sampling / 共享常规采样
+
+Opt in on both sides with `edgescope watch --share` and `"share":true`. Same executable inode, effective UID/GID, selector, camera flag and interval in the same Linux network namespace use an abstract Unix sequenced-packet socket. The socket checks peer credentials. Treat processes with the same credentials as trusted. No installed daemon. One producer plus forwarding clients, up to 16 subscriptions and 128 KiB per complete record. Shared records always contain host metadata. Cost PID identifies the producer only. For a single reader leave sharing off. A timed web selection temporarily leaves the group and returns when done. Separate detail leases cannot silently extend another diagnostic session.
+
+终端和网页均显式开启共享。同一 Linux 网络命名空间、可执行文件、有效 UID/GID、选择器、相机开关和周期复用抽象 Unix 套接字。校验对端凭据，同凭据进程须可信。无需安装守护进程。每组一个采集器及转发客户端，最多 16 个订阅、每条 128 KiB，含完整主机信息。自报仅含采集器。单读者默认直采。网页限时详情暂离常规组，停止后回组，不为其他用户续期。
+
+**Verified / 已验收** · Two SSH watch readers and English and Chinese Chromium pages saw one producer on RK3568. The first terminal exited after five samples. The other took 15 from that same producer throughout web I/O start and stop. No temporary process after close. On the VM, pausing one reader advanced it from sequence 2 to 17 on resume. The other received 4 through 17 consecutively.
+
+实板两个 SSH 终端和两个中英文页面的采集 PID 一致。首个终端五条后退出，网页单开再停止 I/O，第二个终端十五条采集 PID 未变。最后关闭无残留。虚拟机暂停一个读者，恢复时从序号 2 跳到 17，另一个读者连续收到 4 至 17。

@@ -1,6 +1,7 @@
 #include "core.hpp"
 #include "modules.hpp"
 #include "cost.hpp"
+#include "share.hpp"
 #include <memory>
 #include "view.hpp"
 #include "bsp.hpp"
@@ -31,6 +32,7 @@ void usage() {
               << "  --camera-detail           inspect recorder descriptors even while idle\n"
               << "  --modules LIST [--duration 1..60]   detail for 30s by default\n"
               << "  --list-modules           supported module names\n"
+              << "  --share                   share a local basic subscription\n"
               << "  --no-self                 omit observer cost telemetry\n"
               << "  --full                    restore per-core, devices, threads and adaptive camera detail\n"
               << "  --gpu-busy                read potentially blocking GPU utilisation\n"
@@ -50,6 +52,7 @@ Options parse(int argc, char** argv) {
         string arg = argv[i];
         if (arg=="watch" && i==1) { opt.watch=true; continue; }
         if (arg=="--replay") { opt.replay=true; continue; }
+        if (arg=="--share") { opt.share=true; continue; }
         if (arg=="--no-self") { opt.self=false; continue; }
         if (arg == "--full") { opt.basic=false; continue; }
         if (arg == "--camera") { opt.camera=true; continue; }
@@ -86,12 +89,16 @@ Options parse(int argc, char** argv) {
     if (!opt.modules.empty() && (!opt.basic || opt.gpu_busy || opt.camera_detail || opt.task_detail ||
         opt.fd_detail || opt.pss || opt.bsp || opt.replay))
         throw std::invalid_argument("cannot combine timed modules with persistent detail flags or replay");
+    if (opt.share && (!opt.basic || !opt.self || opt.replay || opt.bsp || opt.gpu_busy || opt.pss ||
+        opt.fd_detail || opt.task_detail || opt.camera_detail || !opt.modules.empty()))
+        throw std::invalid_argument("--share requires basic live sampling");
     if (!opt.duration) opt.duration=30;
     return opt;
 }
 
-bool wait_until_tick(steady_clock::time_point deadline, bool check_pipe) {
+bool wait_until_tick(steady_clock::time_point deadline, bool check_pipe,Hub* hub) {
     while (!stopping) {
+        if (hub && !hub->alive()) return false;
         auto left = ceil<milliseconds>(deadline - steady_clock::now()).count();
         if (left <= 0) return true;
         pollfd fd{STDIN_FILENO, POLLIN, 0};
@@ -102,7 +109,7 @@ bool wait_until_tick(steady_clock::time_point deadline, bool check_pipe) {
     return false;
 }
 
-int run(const Options& opt) {
+int run(const Options& opt,Hub* hub) {
     Panel panel;
     panel.zh=opt.chinese;
     Screen screen;
@@ -134,6 +141,7 @@ int run(const Options& opt) {
     Cost cost;
     auto deadline = steady_clock::now();
     for (uint64_t seq = 1; !stopping; ++seq) {
+        if (hub && !hub->alive()) break;
         auto now = steady_clock::now();
         auto ms = duration_cast<milliseconds>(now.time_since_epoch()).count();
         if (detail && (shed || now>=until)) {
@@ -176,7 +184,8 @@ int run(const Options& opt) {
         if (opt.self) sample.add("observer",cost.sample(ms));
         sample.text+='}';
         cost.bytes=sample.text.size()+1;
-        if (opt.watch) screen.draw(panel.lines({sample.text}));
+        if (hub) hub->publish(sample.text);
+        else if (opt.watch) screen.draw(panel.lines({sample.text}));
         else std::cout << sample.text << '\n' << std::flush;
         if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
         deadline += milliseconds(opt.interval);
@@ -184,7 +193,7 @@ int run(const Options& opt) {
             ++cost.missed;
             deadline = steady_clock::now() + milliseconds(opt.interval);
         }
-        if (!wait_until_tick(deadline, opt.pipe)) break;
+        if (!wait_until_tick(deadline, opt.pipe,hub)) break;
     }
     return 0;
 }
@@ -196,7 +205,10 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, stop);
     std::signal(SIGTERM, stop);
     std::signal(SIGPIPE, SIG_IGN);
-    try { return run(parse(argc, argv)); }
+    try {
+        auto o=parse(argc,argv);
+        return o.share?subscribe(o,run,stopping):run(o,nullptr);
+    }
     catch (const std::exception& error) {
         std::cerr << "edgescope: " << error.what() << '\n';
         return 2;

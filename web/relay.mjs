@@ -60,6 +60,10 @@ export function profiles(config) {
       args.push('--camera')
       if (d.cameraDetail) args.push('--camera-detail')
     }
+    if(d.share!==undefined && typeof d.share!=='boolean') throw Error('Invalid share')
+    if(d.share && (d.fdDetail || d.taskDetail || d.pss || d.cameraDetail || d.gpuBusy))
+      throw Error('Sharing requires basic collection')
+    if(d.share) args.push('--share')
     const run = local ? [binary,...args] : ['ssh','-T','-o','BatchMode=yes',
       '-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','-o','ConnectTimeout=6',
       '-o','ServerAliveInterval=5','-o','ServerAliveCountMax=2',d.ssh,
@@ -96,7 +100,7 @@ export function profiles(config) {
       const cmd=[path,...target,'--seconds',String(seconds),'--pipe']
       timing=local?cmd:[...run.slice(0,-1),['exec','nice','-n','10',...cmd].join(' ')]
     }
-    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing,cameraWorker,local,allowed,seconds:d.timing?.seconds??60,compact:d.compact===true})
+    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing,cameraWorker,local,allowed,share:d.share===true,seconds:d.timing?.seconds??60,compact:d.compact===true})
   }
   return devices
 }
@@ -264,8 +268,11 @@ export class Relay {
     if(names.length){
       this.selection=[...names].sort()
       const flags=['--modules',this.selection.join(','),'--duration',String(seconds)]
-      this.input.command=p.local?[...p.run,...flags]:
-        [...p.run.slice(0,-1),[p.run.at(-1),...flags].join(' ')]
+      // Give a bounded lease its own stream. Other basic viewers stay attached.
+      const run=p.share?(p.local?p.run.slice(0,-1):
+        [...p.run.slice(0,-1),p.run.at(-1).replace(/ --share$/,'')]):p.run
+      this.input.command=p.local?[...run,...flags]:
+        [...run.slice(0,-1),[run.at(-1),...flags].join(' ')]
       // Never renew a lease on reconnect, even on an old or stalled agent.
       this.lease=setTimeout(()=>this.setDetail([],0),seconds*1000+this.times.first)
     }
@@ -398,7 +405,12 @@ export class Relay {
     this.prune(p.at)
     this.latest=packet
     if(this.selection){
-      if(packet.modules!==this.selection.join(',')) this.clearDetail()
+      if(packet.modules!==this.selection.join(',')) {
+        if(this.profile.share){
+          const lease=this.selection
+          queueMicrotask(()=>{if(this.selection===lease) this.setDetail([],0)})
+        } else this.clearDetail()
+      }
       this.send('detail',this.detailState())
     }
     this.state='live'

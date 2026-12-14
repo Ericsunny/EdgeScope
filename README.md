@@ -12,7 +12,7 @@ EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector
 
 [P23–P28 · Process resources, DMA-BUF, growth hints and board overhead](docs/resources.md)
 
-[P29–P32 · Terminal, diagnostic controls and observer costs](docs/terminal.md)
+[P29–P33 · Terminal, observer costs and local sharing](docs/terminal.md)
 
 GPU clock reporting stays enabled. GPU utilisation is optional because some drivers block for about 100 ms per read. Use `--gpu-busy` or set `"gpuBusy": true` in the gateway profile with a P0 or newer agent. Missing utilisation is reported as null.
 

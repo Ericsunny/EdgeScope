@@ -71,6 +71,7 @@ struct Options {
     bool devices=false,threads=false,switches=false,io=false;
     string modules;
     int duration=0;
+    bool share=false;
     bool self=true;
     bool basic=false;
     bool pipe = false;
