@@ -282,7 +282,10 @@ function hardware(l,r) {
   facts('memory',[[T('总内存'),'MemTotal'],[T('可用内存'),'MemAvailable'],[T('页缓存'),'Cached'],
     [T('脏页'),'Dirty'],[T('正在回写'),'Writeback'],[T('可用交换空间'),'SwapFree'],
     [T('CMA 总量'),'CmaTotal'],[T('CMA 空闲'),'CmaFree']]
-    .map(([label,k])=>[label,mib(mem?.[k+'_kib'])]))
+    .map(([label,k])=>{
+      const n=mem?.[k+'_kib']
+      return [label,finite(n)&&n<1024?format(n,0,' KiB'):mib(n)]
+    }))
   facts('thermal',l?.thermal.length?l.thermal.map(t=>[t.name,format(t.celsius,1,' °C')]):[[T('可用温区'),'—']])
   put('model',r?r.soc.toUpperCase():T('通用 Linux'))
   const components=(r?.clocks??[]).map(c=>[c.kind.toUpperCase(),c.name,mhz(c.mhz),pct(c.busy_pct)])
@@ -475,6 +478,19 @@ function overview(l,r,current) {
   draw()
 }
 
+function growthNotice(hints) {
+  const rows=Array.isArray(hints)?hints:[]
+  $('growth').hidden=!rows.length
+  if(!rows.length) return
+  const metric={fd:'FD',objects:T('DMA 对象数'),bytes:T('DMA 容量')}
+  const lines=rows.map(h=>{
+    const fmt=v=>h.metric==='bytes'?mib(v/1024):v
+    const value=h.unconfirmed?T('上次告警尚未确认解除'):fmt(h.base)+' → '+fmt(h.current)
+    return 'PID '+h.pid+' · '+metric[h.metric]+' · '+value
+  })
+  put('growth',T('资源持续增长，请核对业务负载与释放情况。')+' '+lines.join(' | '))
+}
+
 function render() {
   const data=view(), s=data.sample, l=s?.linux, r=s?.rockchip
   const latest=data.rows.at(-1)
@@ -491,6 +507,7 @@ function render() {
   put('now',s && latest?clock(latest.at):'--:--:--')
   $('signal').className=state==='offline'?'off':live&&!frozen?'on':''
   $('notice').hidden=state!=='offline'
+  growthNotice(l?.target?.growth)
   put('notice',frozen?T('采集已断开，当前显示暂停时的历史快照。正在重连。'):
     T('连接中断，正在重试。历史曲线已保留。请检查 SSH 别名和采集器路径。'))
   $('pause').disabled=!live && !frozen

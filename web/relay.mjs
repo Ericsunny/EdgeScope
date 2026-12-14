@@ -1,4 +1,5 @@
 import {Camera} from './camera.mjs'
+import {Growth} from './growth.mjs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -201,6 +202,7 @@ export function timingSafe(c){
 export class Relay {
   constructor(profile, open=launch, times={}) {
     this.profile = profile
+    this.growth=new Growth()
     this.open = open
     this.times = {idle:2000, retry:1500, first:10000, stale:5000, ...times}
     this.clients = new Set()
@@ -314,6 +316,10 @@ export class Relay {
     const p=point(packet,Date.now(),session)
     if (last?.session===session && (p.seq<=last.seq || p.mono<=last.mono))
       throw Error('Non-monotonic input')
+    const target=packet.linux.target
+    const hints=this.growth.update(session,target,p.mono)
+    delete target.growth
+    if(hints.length) target.growth=hints
     if (this.camera) {
       if(this.profile.native){
         this.camera.read(JSON.stringify(packet.camera??{unavailable:true}),p.at)

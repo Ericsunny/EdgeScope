@@ -41,7 +41,7 @@ main{max-width:1590px;margin:auto;padding:27px clamp(20px,3vw,46px)}
 h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.5px;font-weight:650}h2{font-size:16px;font-weight:650}
 p,.sub{color:var(--muted);font-size:13px;margin-top:5px;overflow-wrap:anywhere}
 .row .sub{margin:0} .row a{font-size:13px} .row a svg{width:14px}
-#notice{border:1px solid #f2d09d;color:#84580e;background:#fff9ec;border-radius:10px;padding:12px 16px;margin:0 0 16px}
+#notice,#growth{border:1px solid #f2d09d;color:#84580e;background:#fff9ec;border-radius:10px;padding:12px 16px;margin:0 0 16px}
 .stack,#cards,.split,.half{display:grid;gap:var(--gap);min-width:0}
 #cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 .panel,.card{background:white;border-radius:14px;border:1px solid var(--line);padding:20px 22px;min-width:0;box-shadow:0 2px 3px #203f5703}

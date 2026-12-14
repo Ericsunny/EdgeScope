@@ -60,3 +60,13 @@ P24 首轮通过 GCC 9，在托管编译器上触发可能未初始化的警告�
 PSS apportions resident shared pages. Private is Private_Clean + Private_Dirty. Neither measures physical DMA allocation. Linux VM one-shot 150 KiB PSS, 128 KiB private matched direct reads. On #68 three pending records resolved by the next 1 Hz tick to 726 / 96,191 / 19,846 KiB PSS. Adjacent independent reads differed by at most 10 KiB. Live readings are not simultaneous.
 
 PSS 按共享比例分摊驻留页，私有值合计干净页与脏页，两者都不代表 DMA 物理分配量。虚拟机单次 PSS 150 KiB、私有 128 KiB 与直接读取一致。实板三个进程首拍等待，次拍为 726 / 96191 / 19846 KiB，与前后独立读数相差最多 10 KiB，现场并非同一时刻采样。
+
+## P27 · Growth hints / 资源增长提示
+
+The relay tracks up to 32 PID/start pairs within a single feed. Ignore two initial refreshes per metric. Use seven distinct valid observations, 5–7.5 s apart, spanning at least 30 s. Require no decreases, at least four increases, and net growth of six FDs, four distinct DMA objects or 1 MiB of distinct DMA capacity. Only the latter two require FD detail. Each metric clears after two independent readings at or below its own baseline. Missing data breaks the trend and leaves an existing hint unresolved within the tracking bound. Reconnection or PID reuse starts over. No retained time series of descriptor names, no automatic intervention.
+
+网关只在同一会话中跟踪最多 32 个 PID 和启动时钟组合。每项跳过最初两次刷新，再看七个有效且独立的点，间隔 5–7.5 秒，跨度至少 30 秒。要求无回落、至少四次上升，同时净增达到 6 个 FD、4 个 DMA 对象或 1 MiB 去重容量中的对应门槛。后两项需开启描述符详情。每项连续两次回到基线或以下才解除，缺测打断趋势，在跟踪上限内保留未确认提示。重连或 PID 复用重新计数。不保留描述符名称历史，不自动干预。
+
+These are investigation thresholds. A growing workload can be legitimate. A stable count can hide replacement of objects. The VM opened eight additional descriptors and released them. The 53-sample replay flagged samples 43–52, clearing on the second low observation. Fifteen board samples with all options on showed 17 objects throughout. This short run cannot rule out leaks. Tests cover cached samples, plateaus, resets, gaps, missing values and compact streams. Both dashboard languages were replayed on a separate local port.
+
+门槛只用于提示排查，业务扩张也会触发，计数稳定也可能发生对象替换。虚拟机增开八个 FD 再释放，53 拍回放中第 43–52 拍有提示，第二次独立低值解除。实板开启三项选配的 15 拍始终为 17 个对象，短测不能排除泄漏。测试覆盖缓存、平台、重置、间隙、缺测和紧凑传输。中英文页面在独立本机端口回放验证。
