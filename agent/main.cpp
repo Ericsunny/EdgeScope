@@ -26,6 +26,7 @@ void usage() {
               << "  --count N                 exit after N samples\n"
               << "  --camera                  read local v4/v3/v2 via --unit or supervisor --pid\n"
               << "  --camera-detail           inspect recorder descriptors even while idle\n"
+              << "  --full                    restore per-core, devices, threads and adaptive camera detail\n"
               << "  --gpu-busy                read potentially blocking GPU utilisation\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
               << "  --fd-detail               classify target FDs and group DMA buffers\n"
@@ -38,10 +39,12 @@ void usage() {
 
 Options parse(int argc, char** argv) {
     Options opt;
+    opt.basic=true;
     for (int i = 1; i < argc; ++i) {
         string arg = argv[i];
         if (arg=="watch" && i==1) { opt.watch=true; continue; }
         if (arg=="--replay") { opt.replay=true; continue; }
+        if (arg == "--full") { opt.basic=false; continue; }
         if (arg == "--camera") { opt.camera=true; continue; }
         if (arg == "--camera-detail") { opt.camera_detail=true; continue; }
         if (arg == "--bsp") { opt.bsp=true; continue; }
@@ -121,8 +124,9 @@ int run(const Options& opt) {
         // Only the negotiated pipe transport may omit this immutable object.
         if (!opt.compact || seq==1) sample.add("host", host.str());
         else sample.add("host_ref","1");
+        sample.add("basic",opt.basic?"true":"false");
         sample.add("linux", system.collect(ms));
-        sample.add("rockchip", chip.collect(ms,opt.gpu_busy));
+        sample.add("rockchip", chip.collect(ms,opt.gpu_busy,opt.basic));
         if (opt.bsp) sample.add("bsp",bsp({}));
         if (opt.camera) sample.add("camera",camera::collect(opt,demand));
         sample.text+='}';

@@ -23,6 +23,8 @@ class System {
     Resources resources;
     Rollups rollups;
     int64_t last_ms = -1;
+    int64_t thermal_ms=-1;
+    string cached_thermal;
     double dt = 0;
     long hz, page_kib;
     Reading delta(const string& key, uint64_t value);

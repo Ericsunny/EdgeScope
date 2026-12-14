@@ -84,7 +84,8 @@ bool receive(int fd,int owner,Snapshot& s){
     return n>0 && n==s.length && valid(s,owner,mono());
 }
 
-bool DetailDemand::sample(const Snapshot& s,bool force){
+bool DetailDemand::sample(const Snapshot& s,bool force,bool adaptive){
+    if (!adaptive) return force;
     const auto& f=s.frame;
     // Include one observation for a short event entirely between two samples.
     bool changed=instance==s.instance && recorder==s.recorder &&
@@ -183,7 +184,7 @@ string collect(const Options& opt,DetailDemand& demand){
         const int error=errno;
         const bool ok=!rc && receive(fd,id,s) && s.version==unsigned(version);
         close(fd);
-        if (ok) return encode(s,mono(),demand.sample(s,opt.camera_detail));
+        if (ok) return encode(s,mono(),demand.sample(s,opt.camera_detail,!opt.basic));
         if (!rc || (error!=ECONNREFUSED && error!=ENOENT)) break;
     }
     return missing;

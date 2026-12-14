@@ -246,6 +246,10 @@ static void linux_metrics() {
     Options o;
     set_target(o,"pid","77");
     System system(o,{f.root});
+    auto light=o;
+    light.basic=true;
+    auto minimal=System(light,{f.root}).collect(1000);
+    assert(minimal.find("\"tid\":")==string::npos && minimal.find("\"cores\":[]")!=string::npos);
     auto a = system.collect(1000);
     assert(a.find("\"cpu_pct\":null")!=string::npos);
     f.put("/proc/stat","cpu 45 0 0 155 0 0 0 0\ncpu7 45 0 0 155 0 0 0 0\nctxt 90\n");
@@ -402,8 +406,9 @@ static void camera_checks(){
     assert(!detail.sample(probe) && detail.sample(probe,true));
     assert(encode(probe,now).find("\"diagnostics\":null")!=string::npos);
     probe.frame.clients=1; assert(detail.sample(probe));
+    assert(!detail.sample(probe,false,false) && detail.sample(probe,true,false));
     probe.frame.clients=0; assert(!detail.sample(probe));
-    probe.frame.busy=1; assert(detail.sample(probe));
+    probe.frame.busy=1; assert(detail.sample(probe) && !detail.sample(probe,false,false));
     probe.frame.busy=0; probe.frame.queue_bytes=1; assert(detail.sample(probe));
     probe.frame.queue_bytes=0; probe.frame.sealed=1;
     assert(detail.sample(probe) && !detail.sample(probe));

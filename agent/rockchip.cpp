@@ -169,17 +169,19 @@ string Rockchip::paths(int64_t ms) {
     return result.str();
 }
 
-string Rockchip::collect(int64_t ms,bool gpu_busy) {
+string Rockchip::collect(int64_t ms,bool gpu_busy,bool basic) {
     if (soc.empty()) return "null";
     Object chip;
     chip.add("soc",quote(soc));
-    auto freq=clocks(ms,gpu_busy), load=npu(files.read("/sys/kernel/debug/rknpu/load")), isp=paths(ms);
+    auto freq=basic && !gpu_busy ? "[]" : clocks(ms,gpu_busy);
+    auto load=npu(files.read("/sys/kernel/debug/rknpu/load"));
+    auto isp=basic ? "[]" : paths(ms);
     if (devfreq.clipped || isp_nodes.clipped) chip.add("topology_truncated","true");
-    auto busy=rga(files);
+    auto busy=basic ? Reading() : rga(files);
     chip.add("clocks",freq);
     chip.add("npu",load);
     chip.add("rga_pct",number(busy));
-    auto version=trim(files.read("/sys/kernel/debug/rkrga/driver_version"));
+    auto version=basic ? string() : trim(files.read("/sys/kernel/debug/rkrga/driver_version"));
     chip.add("rga_driver",version.empty() ? "null" : quote(version.substr(0,120)));
     chip.add("isp",isp);
     // Per-sample availability, independent of chip name and product specs.

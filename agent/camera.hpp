@@ -44,7 +44,7 @@ class DetailDemand {
     uint64_t instance=0, opened=0, sealed=0, failed=0, refused=0;
     int recorder=0;
 public:
-    bool sample(const Snapshot&,bool force=false);
+    bool sample(const Snapshot&,bool force=false,bool adaptive=true);
 };
 string encode(const Snapshot&,uint64_t now,bool detail=false);
 string collect(const Options&,DetailDemand&);

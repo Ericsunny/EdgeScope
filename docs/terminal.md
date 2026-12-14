@@ -28,3 +28,13 @@ The terminal consumes the serialized snapshot without a second process walk. Com
 **Verified / 已验收** · Linux GCC 9.4, ARM64 GCC 9.3, RK3568 Linux 4.19.232. A strict-build warning in the optional accessor was fixed before rerunning. Native tests, pseudo-terminal and bilingual redirected output passed. The gateway and replay agreed on five live samples ending at 29.99 fps, 14.99 Hz and 58.45 ms last age.
 
 已修正初次严格编译的可选值警告并复测。原生测试、伪终端与双语重定向通过。五条实板样本在网页算法和终端回放中一致，末窗 29.99 fps、14.99 Hz，末次年龄 58.45 ms。
+
+## P30 · Basic by default / 默认常规模式
+
+1 Hz RK3568 test, same idle camera, P28/basic/basic/P28, 15 samples per pass, ticks from the inner 12 seconds (100 Hz). Single-core CPU fell from 0.958% to 0.291% (23 vs 7 ticks across two windows), peak RSS 3204 vs 3244 KiB, mean line 5284 vs 3153 bytes. All 60 v4 snapshots had ready pre-roll with no gaps or stale results. No thread traversal, readlink, process I/O, diskstats or smaps in three basic snapshots under strace. Busy/client suppression was tested with synthetic camera states. No live load injection.
+
+同板同一空闲业务，1 Hz 正反序各 15 条，取中间 12 秒统计。P28 与常规模式分别占单核 0.958% 和 0.291%，内存高水位 3204 和 3244 KiB，行均 5284 和 3153 字节。60 条 v4 预录就绪，无丢帧或超龄。三次常规采样未遍历线程、读链接、进程 I/O、磁盘或 smaps。忙碌与有客户端时不升级使用合成状态测试，未给业务造压。
+
+`--unit`, `--pid` and `--name` use the process thread count. Explicit `--tid` still reads that thread. FD and temperature refresh around every five seconds. Empty arrays may mean skipped. For P28 behavior use `--full`.
+
+常规模式取进程真实线程数，指定 TID 时仍读取该线程。FD 和温度约每五秒更新。空数组可能表示跳过采集。用 `--full` 恢复 P28 采集范围。

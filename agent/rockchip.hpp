@@ -19,6 +19,6 @@ class Rockchip {
 public:
     explicit Rockchip(Files source = {});
     string platform() const;
-    string collect(int64_t ms,bool gpu_busy=false);
+    string collect(int64_t ms,bool gpu_busy=false,bool basic=false);
 };
 } // namespace edge

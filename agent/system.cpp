@@ -106,6 +106,7 @@ string System::cpu(Object& system) {
             if (row >> n) switches = delta(label,n);
             continue;
         }
+        if (opt.basic && label!="cpu") continue;
         if (label.compare(0,3,"cpu") || (label.size()>3 && !digits(label.substr(3)))) continue;
         uint64_t user,nice,kernel,idle,wait,irq,soft,steal;
         if (!(row >> user >> nice >> kernel >> idle >> wait >> irq >> soft >> steal)) continue;
@@ -137,6 +138,8 @@ string System::memory() {
     string key, line;
     std::map<string,double> values;
     while (std::getline(in,line)) {
+        if (line.compare(0,3,"Mem") && line.compare(0,3,"Cma") && line.compare(0,4,"Swap") &&
+            line.compare(0,6,"Cached") && line.compare(0,5,"Dirty") && line.compare(0,9,"Writeback")) continue;
         std::istringstream row(line);
         double n;
         if (row >> key >> n) values[key] = n;
@@ -319,6 +322,7 @@ string System::processes() {
         if (!task_stat(files.read(path+"/stat"),p) || (type=="name" && p.name!=arg)) continue;
         if (count >= 32) { truncated = true; break; }
         auto tids = type == "tid" ? std::vector<string>{arg} :
+            opt.basic && !opt.task_detail ? std::vector<string>{} :
             files.list(path+"/task",&truncated,256-threads);
         Array children;
         bool found = false;
@@ -369,10 +373,15 @@ string System::collect(int64_t now_ms) {
     auto cores = cpu(system);
     system.add("cores",cores);
     system.add("memory",memory());
-    system.add("thermal",thermals());
-    system.add("disks",disks());
+    if (!opt.basic || thermal_ms<0 || now_ms-thermal_ms>=5000) {
+        cached_thermal=thermals();
+        thermal_ms=now_ms;
+    }
+    system.add("thermal",cached_thermal);
+    system.add("thermal_ms",std::to_string(thermal_ms));
+    system.add("disks",opt.basic?"[]":disks());
     if (thermal_nodes.clipped || block.clipped) system.add("topology_truncated","true");
-    system.add("network",interfaces());
+    system.add("network",opt.basic?"[]":interfaces());
     system.add("target",processes());
     previous = std::move(current);
     current.clear();
