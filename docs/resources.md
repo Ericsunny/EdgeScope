@@ -46,3 +46,7 @@ Two board refreshes matched independent fdinfo and stat. Recorder 9 objects / 22
 VM control wrote and synced 16,384 B in a 500 ms interval. Both write rates were 32,768 B/s, then zero. Two active threads showed 112–114 voluntary switches/s each. Board recorder leader showed 69 voluntary and 22 involuntary switches/s in the final interval. All three processes correctly returned unavailable I/O on #68 (no PID io file, CONFIG_TASKSTATS unset).
 
 Linux 虚拟机在 500 ms 区间内写入并同步 16384 字节，两项写速率均为 32768 B/s，下一拍为零。双线程负载各约 112–114 次主动切换/s。实板录像主线程末拍为主动 69、非主动 22 次/s。#68 未启用 CONFIG_TASKSTATS，缺少进程 io，三个进程均正确显示不可用。
+
+The first P24 build passed GCC 9 but failed the hosted compiler's maybe-uninitialized check. Emit null on missing keys directly. Keep updating baselines on long intervals without resetting a local optional. Warnings remain fatal.
+
+P24 首轮通过 GCC 9，在托管编译器上触发可能未初始化的警告。缺失字段直接输出 null，长间隔仍更新基线，移除局部可选值的重置操作，保留严格警告检查。

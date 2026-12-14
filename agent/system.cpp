@@ -183,13 +183,13 @@ string System::activity(const string& path,const string& key,bool thread) {
     int present=0;
     auto field=[&](const string& src,const string& dest) {
         auto it=values.find(src+":");
-        Reading speed;
-        if (it!=values.end()) {
-            ++present;
-            speed=delta(key+src,it->second);
-            if (dt>2.5*opt.interval/1000.) speed.reset();
+        if (it==values.end()) {
+            out.add(dest,"null");
+            return;
         }
-        out.add(dest,number(speed));
+        ++present;
+        const auto speed=delta(key+src,it->second);
+        out.add(dest,dt>2.5*opt.interval/1000.?"null":number(speed));
     };
     if (thread) {
         field("voluntary_ctxt_switches","voluntary_s");
