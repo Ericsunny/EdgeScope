@@ -63,6 +63,36 @@ static void bsp_checks() {
     assert(bsp({f.root}).find("\"truncated\":true")!=string::npos);
 }
 
+static void activity_test() {
+    Fixture f;
+    f.put("/proc/77/stat",sample_stat(77,300,456));
+    f.put("/proc/77/task/78/stat",sample_stat(78,4,457));
+    f.put("/proc/77/task/78/status","voluntary_ctxt_switches: 10\nnonvoluntary_ctxt_switches: 2\n");
+    f.put("/proc/77/io","rchar: 1000\nwchar: 300\nread_bytes: 0\nwrite_bytes: 5\n");
+    Options o;
+    set_target(o,"pid","77");
+    assert(System(o,{f.root}).collect(0).find("voluntary_s")==string::npos);
+    o.task_detail=true;
+    System sys(o,{f.root});
+    auto a=sys.collect(0);
+    assert(a.find("\"voluntary_s\":null")!=string::npos);
+    f.put("/proc/77/task/78/status","voluntary_ctxt_switches: 16\nnonvoluntary_ctxt_switches: 4\n");
+    f.put("/proc/77/io","rchar: 1200\nwchar: 100\nread_bytes: 0\nwrite_bytes: 4101\n");
+    auto b=sys.collect(2000);
+    for (auto s:{"\"voluntary_s\":3","\"involuntary_s\":1","\"read_Bps\":0",
+                 "\"write_Bps\":2048","\"rchar_Bps\":100","\"wchar_Bps\":null"})
+        assert(b.find(s)!=string::npos);
+    f.put("/proc/77/task/78/stat",sample_stat(78,4,459));
+    fs::remove(f.root+"/proc/77/io");
+    auto c=sys.collect(3000);
+    assert(c.find("\"voluntary_s\":null")!=string::npos);
+    assert(c.find("\"wchar_Bps\":null,\"status\":\"unavailable\"")!=string::npos);
+    f.put("/proc/77/io","wchar: 1100\nread_bytes: -1\n");
+    assert(sys.collect(4000).find("\"wchar_Bps\":null,\"status\":\"partial\"")!=string::npos);
+    assert(sys.collect(9000).find("\"involuntary_s\":null")!=string::npos);
+    std::cout<<"PASS task switches, I/O accounting, warmup, missing counters and resets\n";
+}
+
 static void buffers_test() {
     Fixture f;
     f.put("/dmabuf:one","");
@@ -441,6 +471,7 @@ int main() {
     assert(!pmu.usable());
     pmu.running=201;
     assert(!pmu.usable());
+    activity_test();
     buffers_test();
     resources_test();
     diagnostics_test();

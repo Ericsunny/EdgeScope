@@ -70,6 +70,7 @@ struct Options {
     int count = 0;
     bool pipe = false;
     bool fd_detail = false;
+    bool task_detail = false;
     bool compact = false;
     bool camera = false;
     bool bsp = false;

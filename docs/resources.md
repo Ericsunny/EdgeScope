@@ -36,3 +36,13 @@ Use `--fd-detail` or `"fdDetail": true` with a target. Disabled by default. Up t
 Two board refreshes matched independent fdinfo and stat. Recorder 9 objects / 22,372,352 B, detector 8 / 13,668,352 B. Group 17 references, 17 objects, 36,040,704 B, 0 shared. Fixtures verified aliases within a process and sharing across processes, inconsistent sizes, missing exporter and clipped inspection.
 
 实板两次刷新与独立读取一致。录像 9 个对象 22372352 字节，检测 8 个对象 13668352 字节，合计 17 次引用、17 个对象、36040704 字节，跨进程共享为 0。同进程重复引用、跨进程共享、大小冲突、导出者缺失与扫描截断由替身验证。
+
+## P24 · Task activity / 线程切换与进程 I/O
+
+`--task-detail` or `"taskDetail": true` with a target reads per-thread status and process io each tick. The default path skips both. `threads[].switches` reports voluntary and involuntary switches/s for the listed TID only. The leader does not represent all threads. `process.io` separates storage accounting (read_bytes/write_bytes) from syscall traffic (rchar/wchar). Neither establishes media durability. Use actual monotonic intervals. Initial readings, missing fields, resets, changed identity and gaps over 2.5 intervals yield null rates. Status distinguishes readable, partial, denied and unavailable counters.
+
+对目标启用以上开关，每拍读取所列线程各自的 status 和进程 io，默认跳过。主线程的主动与非主动切换不能代表全进程。区分存储层计账与读写系统调用字节数，均不证明介质已持久化。速率按单调时钟实测间隔计算。首拍、缺字段、计数回退、身份变化和超过 2.5 个周期的间隙显示缺测。状态区分可读、部分可读、无权限和不可用。
+
+VM control wrote and synced 16,384 B in a 500 ms interval. Both write rates were 32,768 B/s, then zero. Two active threads showed 112–114 voluntary switches/s each. Board recorder leader showed 69 voluntary and 22 involuntary switches/s in the final interval. All three processes correctly returned unavailable I/O on #68 (no PID io file, CONFIG_TASKSTATS unset).
+
+Linux 虚拟机在 500 ms 区间内写入并同步 16384 字节，两项写速率均为 32768 B/s，下一拍为零。双线程负载各约 112–114 次主动切换/s。实板录像主线程末拍为主动 69、非主动 22 次/s。#68 未启用 CONFIG_TASKSTATS，缺少进程 io，三个进程均正确显示不可用。

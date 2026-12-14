@@ -1,6 +1,7 @@
 #pragma once
 #include "core.hpp"
 #include <algorithm>
+#include <cerrno>
 #include <dirent.h>
 #include <fstream>
 #include <memory>
@@ -12,9 +13,12 @@ namespace edge {
 struct Files {
     string root;
     // Never parse a prefix as a complete counter or membership file.
-    string read(const string& path,size_t limit=256*1024,bool* clipped=nullptr) const {
+    string read(const string& path,size_t limit=256*1024,bool* clipped=nullptr,int* error=nullptr) const {
         std::ifstream in(root + path);
-        if (!in) return {};
+        if (!in) {
+            if (error) *error=errno;
+            return {};
+        }
         string bytes;
         char chunk[4096];
         do {
@@ -26,6 +30,7 @@ struct Files {
             }
             bytes.append(chunk,n);
         } while (in);
+        if (in.bad() && error) *error=errno;
         return in.bad() ? string{} : bytes;
     }
     std::vector<string> list(const string& path,bool* clipped=nullptr,size_t limit=4096) const {

@@ -43,6 +43,9 @@ export function profiles(config) {
     if (d.fdDetail!==undefined && typeof d.fdDetail!=='boolean') throw Error('Invalid fdDetail')
     if (d.fdDetail && !d.target) throw Error('fdDetail requires a target')
     if (d.fdDetail) args.push('--fd-detail')
+    if (d.taskDetail!==undefined && typeof d.taskDetail!=='boolean') throw Error('Invalid taskDetail')
+    if (d.taskDetail && !d.target) throw Error('taskDetail requires a target')
+    if (d.taskDetail) args.push('--task-detail')
     const native=d.camera==='native'
     if (d.cameraDetail!==undefined && (typeof d.cameraDetail!=='boolean' || !native))
       throw Error('cameraDetail requires a native camera')

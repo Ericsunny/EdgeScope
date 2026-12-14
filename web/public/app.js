@@ -253,10 +253,20 @@ function displayTasks(l,compact) {
       [T('设备路径 / 其他'),count(types?.device_path)+' / '+count(types?.other)]
     ])
   }
+  const io=proc?.process.io
+  $('processIoPanel').hidden=!io
+  if(io) facts('processIo',[
+    [T('所选进程'),proc.process.name],
+    [T('计数器'),io.status==='denied'?T('权限不足'):io.status==='ok'?T('可读'):
+      io.status==='partial'?T('采样不完整'):T('不可用')],
+    ['read_bytes',speed(io.read_Bps)],['write_bytes',speed(io.write_Bps)],
+    ['rchar',speed(io.rchar_Bps)],['wchar',speed(io.wchar_Bps)]
+  ])
   put('parent',proc?proc.process.name+' · PID '+proc.process.pid:'—')
-  table('threads',[T('线程'),'TID',T('状态'),'CPU',T('运行 ms/s'),T('就绪等待 ms/s')],
+  const switches=io?[T('主动切换/s'),T('非主动切换/s')]:[]
+  table('threads',[T('线程'),'TID',T('状态'),'CPU',T('运行 ms/s'),T('就绪等待 ms/s'),...switches],
     (proc?.threads??[]).map(t=>[t.name,t.tid,t.state,pct(t.cpu_pct),format(t.running_ms_s,2),
-      format(t.runnable_wait_ms_s,2)]))
+      format(t.runnable_wait_ms_s,2),...(io?[format(t.switches?.voluntary_s),format(t.switches?.involuntary_s)]:[])]))
 }
 function hardware(l,r) {
   const mem=l?.memory

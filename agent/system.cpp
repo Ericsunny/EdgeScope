@@ -166,6 +166,45 @@ string System::interfaces() {
     return devices.str();
 }
 
+// /proc/PID/status only describes the leader. Read each selected TID and
+// keep a separate baseline for every counter and task lifetime.
+string System::activity(const string& path,const string& key,bool thread) {
+    int error=0;
+    std::istringstream lines(files.read(path+(thread?"/status":"/io"),16384,nullptr,&error));
+    string line,name,value,extra;
+    Counters values;
+    while (std::getline(lines,line)) {
+        std::istringstream row(line);
+        if (!(row>>name>>value) || (row>>extra)) continue;
+        auto n=unsigned_value(value);
+        if (n) values[name]=*n;
+    }
+    Object out;
+    int present=0;
+    auto field=[&](const string& src,const string& dest) {
+        auto it=values.find(src+":");
+        Reading speed;
+        if (it!=values.end()) {
+            ++present;
+            speed=delta(key+src,it->second);
+            if (dt>2.5*opt.interval/1000.) speed.reset();
+        }
+        out.add(dest,number(speed));
+    };
+    if (thread) {
+        field("voluntary_ctxt_switches","voluntary_s");
+        field("nonvoluntary_ctxt_switches","involuntary_s");
+    } else {
+        field("read_bytes","read_Bps");
+        field("write_bytes","write_Bps");
+        field("rchar","rchar_Bps");
+        field("wchar","wchar_Bps");
+    }
+    out.add("status",quote(error==EACCES || error==EPERM?"denied":!present?"unavailable":
+                           present==(thread?2:4)?"ok":"partial"));
+    return out.str();
+}
+
 string System::describe(const Task& p, const string& path, bool thread) {
     Object obj;
     string key = path+"/"+std::to_string(p.start)+"/";
@@ -178,6 +217,7 @@ string System::describe(const Task& p, const string& path, bool thread) {
     obj.add("minor_faults_s",number(delta(key+"min",p.faults)));
     obj.add("major_faults_s",number(delta(key+"maj",p.major)));
     if (thread) {
+        if (opt.task_detail) obj.add("switches",activity(path,key,true));
         std::istringstream sched(files.read(path+"/schedstat"));
         uint64_t runtime,delay,slices;
         Reading run,wait;
@@ -191,6 +231,7 @@ string System::describe(const Task& p, const string& path, bool thread) {
         obj.add("rss_kib",number(page_kib>0 && p.rss>=0 ? Reading(p.rss*double(page_kib)) : Reading()));
         obj.add("thread_count",p.threads>0?std::to_string(p.threads):"null");
         obj.add("fd",resources.get(p.id,p.start));
+        if (opt.task_detail) obj.add("io",activity(path,key,false));
     }
     return obj.str();
 }
@@ -244,11 +285,17 @@ string System::processes() {
             auto sub = path+"/task/"+id;
             Task t;
             if (!task_stat(files.read(sub+"/stat"), t)) continue;
-            children.add(describe(t,sub,true));
+            auto detail=describe(t,sub,true);
+            if (opt.task_detail) {
+                Task again;
+                if (!task_stat(files.read(sub+"/stat"),again) || again.start!=t.start) continue;
+            }
+            children.add(detail);
             ++threads;
             found = true;
         }
         resources.observe(files,path,p.id,p.start);
+        auto process=describe(p,path,false);
         Task check;
         if ((type=="tid" && !found) || !task_stat(files.read(path+"/stat"),check) || check.start!=p.start) {
             covered=false;
@@ -256,7 +303,7 @@ string System::processes() {
         }
         if (!resources.rows.count({p.id,p.start})) covered=false;
         Object item;
-        item.add("process",describe(p,path,false));
+        item.add("process",process);
         item.add("threads",children.str());
         tasks.add(item.str());
         ++count;

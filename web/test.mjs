@@ -25,6 +25,14 @@ test('fdDetail is a targeted opt-in',()=>{
   assert.throws(()=>run({fdDetail:true,target:undefined}),/fdDetail/)
 })
 
+test('taskDetail is a targeted opt-in',()=>{
+  const run=o=>profiles({devices:[{...device,target:{pid:2},...o}]}).get('test').run.at(-1)
+  assert.doesNotMatch(run({}),/--task-detail/)
+  assert.match(run({taskDetail:true}),/--task-detail/)
+  assert.throws(()=>run({taskDetail:1}),/taskDetail/)
+  assert.throws(()=>run({taskDetail:true,target:undefined}),/taskDetail/)
+})
+
 test('GPU utilisation is a per-profile opt-in',()=>{
   const opts={id:'board',label:'Board',local:true,binary:'/bin/edgescope'}
   const run=o=>profiles({devices:[{...opts,...o}]}).get('board').run

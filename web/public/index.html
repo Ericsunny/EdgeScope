@@ -79,6 +79,7 @@
       <section class="panel"><div class="row"><h2>进程</h2><span class="sub" id="filter"></span></div>
         <div id="processes" class="scroll"></div><p>单进程 CPU 以一个逻辑核为 100%。选择进程查看其线程。</p></section>
       <section class="panel" id="fdTypesPanel" hidden><h2>描述符与 DMA-BUF</h2><div class="facts" id="fdTypes"></div></section>
+      <section class="panel" id="processIoPanel" hidden><h2>进程 I/O 速率</h2><div class="facts" id="processIo"></div></section>
       <section class="panel"><div class="row"><h2>线程调度</h2><span id="parent" class="sub"></span></div>
         <div id="threads" class="scroll"></div><p>运行和就绪等待取自 schedstat。就绪等待不包含 I/O 阻塞，内核关闭等待统计时可能持续为零。</p></section>
     </div>

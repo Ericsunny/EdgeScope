@@ -30,6 +30,7 @@ class System {
     string disks();
     string interfaces();
     string processes();
+    string activity(const string& path,const string& key,bool thread);
     string describe(const Task& task, const string& path, bool thread);
 public:
     explicit System(Options options, Files source = {});
