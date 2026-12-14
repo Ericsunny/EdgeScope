@@ -1,5 +1,5 @@
 #pragma once
-#include "files.hpp"
+#include "resources.hpp"
 #include <map>
 
 namespace edge {
@@ -8,6 +8,7 @@ struct Task {
     string name, state;
     uint64_t ticks = 0, start = 0, faults = 0, major = 0;
     long rss = 0;
+    int threads = 0;
 };
 bool task_stat(const string& line, Task& result);
 void set_target(Options& options, const string& type, const string& value);
@@ -18,6 +19,7 @@ class System {
     Files files;
     DeviceDirectory thermal_nodes,block;
     Counters previous, current;
+    Resources resources;
     int64_t last_ms = -1;
     double dt = 0;
     long hz, page_kib;

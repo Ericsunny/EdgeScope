@@ -227,14 +227,15 @@ function displayTasks(l,compact) {
   const list=t?.items??[]
   const proc=list.find(x=>sessionKey(x.process)===processKey)??list[0]
   if(compact) {
-    table('overviewTasks',[T('进程'),'PID','CPU','RSS',T('线程')],list.slice(0,6).map(({process:p,threads})=>
-      [p,p.pid,pct(p.cpu_pct),mib(p.rss_kib),threads.length]),reason)
+    table('overviewTasks',[T('进程'),'PID','CPU','RSS',T('线程'),'FD'],list.slice(0,6).map(({process:p})=>
+      [p,p.pid,pct(p.cpu_pct),mib(p.rss_kib),p.thread_count??'—',p.fd?.count??'—']),reason)
     return
   }
   if(proc) processKey=sessionKey(proc.process)
   put('filter',t?.by?t.by+' · '+t.value+(t.truncated?T(' · 已达显示上限'):''):T('未设置目标'))
-  table('processes',[T('进程'),'PID',T('状态'),'CPU','RSS',T('次缺页/s'),T('主缺页/s'),T('所列线程')],
+  table('processes',[T('进程'),'PID',T('状态'),'CPU','RSS',T('线程'),T('FD 数 / 软限制'),T('次缺页/s'),T('主缺页/s'),T('所列线程')],
     list.map(({process:p,threads})=>[p,p.pid,p.state,pct(p.cpu_pct),mib(p.rss_kib),
+      p.thread_count??'—',(p.fd?.status==='truncated'?T('已截断'):p.fd?.count??'—')+' / '+(p.fd?.soft_limit??'—'),
       format(p.minor_faults_s),format(p.major_faults_s),threads.length]),reason)
   put('parent',proc?proc.process.name+' · PID '+proc.process.pid:'—')
   table('threads',[T('线程'),'TID',T('状态'),'CPU',T('运行 ms/s'),T('就绪等待 ms/s')],
@@ -244,7 +245,8 @@ function displayTasks(l,compact) {
 function hardware(l,r) {
   const mem=l?.memory
   facts('memory',[[T('总内存'),'MemTotal'],[T('可用内存'),'MemAvailable'],[T('页缓存'),'Cached'],
-    [T('脏页'),'Dirty'],[T('正在回写'),'Writeback'],[T('可用交换空间'),'SwapFree']]
+    [T('脏页'),'Dirty'],[T('正在回写'),'Writeback'],[T('可用交换空间'),'SwapFree'],
+    [T('CMA 总量'),'CmaTotal'],[T('CMA 空闲'),'CmaFree']]
     .map(([label,k])=>[label,mib(mem?.[k+'_kib'])]))
   facts('thermal',l?.thermal.length?l.thermal.map(t=>[t.name,format(t.celsius,1,' °C')]):[[T('可用温区'),'—']])
   put('model',r?r.soc.toUpperCase():T('通用 Linux'))

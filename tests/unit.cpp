@@ -63,6 +63,38 @@ static void bsp_checks() {
     assert(bsp({f.root}).find("\"truncated\":true")!=string::npos);
 }
 
+static void resources_test() {
+    Fixture f;
+    f.put("/proc/meminfo","CmaTotal: 4096 kB\nCmaFree: 0 kB\n");
+    auto stat=sample_stat(77,3,456);
+    stat.replace(stat.find(" 1 0 456"),8," 9 0 456");
+    f.put("/proc/77/stat",stat);
+    f.put("/proc/77/limits","Max open files     512   4096  files\n");
+    f.put("/proc/77/fd/5","");
+    f.put("/proc/77/fd/ignore","");
+    Options o;
+    set_target(o,"pid","77");
+    System sys(o,{f.root});
+    auto a=sys.collect(1000);
+    for (auto s:{"\"CmaTotal_kib\":4096","\"CmaFree_kib\":0","\"thread_count\":9",
+                 "\"soft_limit\":512","\"count\":1"}) assert(a.find(s)!=string::npos);
+    f.put("/proc/77/fd/6","");
+    assert(sys.collect(5999).find("\"count\":1")!=string::npos);
+    assert(sys.collect(6000).find("\"count\":2")!=string::npos);
+    Resources limited;
+    limited.begin(0);
+    limited.budget=1;
+    limited.observe({f.root},"/proc/77",77,456);
+    assert(limited.get(77,456).find("\"status\":\"truncated\",\"count\":null")!=string::npos);
+    f.put("/proc/77/stat",sample_stat(77,0,457));
+    assert(sys.collect(7000).find("\"fd\":null")!=string::npos);
+    fs::remove_all(f.root+"/proc/77/fd");
+    fs::remove(f.root+"/proc/meminfo");
+    auto b=sys.collect(11000);
+    assert(b.find("\"count\":null")!=string::npos && b.find("\"CmaFree_kib\":null")!=string::npos);
+    std::cout<<"PASS CMA, total threads, bounded FD snapshots and cache identity\n";
+}
+
 static void linux_metrics() {
     Task task;
     assert(task_stat(sample_stat(77,300,456),task));
@@ -366,6 +398,7 @@ int main() {
     assert(!pmu.usable());
     pmu.running=201;
     assert(!pmu.usable());
+    resources_test();
     diagnostics_test();
     {
         Fixture fx;

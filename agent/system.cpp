@@ -32,7 +32,8 @@ bool task_stat(const string& line, Task& result) {
     p.name = line.substr(a+1, b-a-1);
     for (int i=4; i<=9; ++i) rest >> discard;
     rest >> p.faults >> discard >> p.major >> discard >> user >> kernel;
-    for (int i=16; i<=21; ++i) rest >> discard;
+    for (int i=16; i<=19; ++i) rest >> discard;
+    rest >> p.threads >> discard;
     if (!(rest >> p.start >> discard >> p.rss)) return false;
     p.ticks = user + kernel;
     result = std::move(p);
@@ -99,7 +100,8 @@ string System::memory() {
         double n;
         if (row >> key >> n) values[key] = n;
     }
-    for (auto key : {"MemTotal","MemAvailable","MemFree","Cached","Dirty","Writeback","SwapTotal","SwapFree"}) {
+    for (auto key : {"MemTotal","MemAvailable","MemFree","Cached","Dirty","Writeback","SwapTotal","SwapFree",
+                     "CmaTotal","CmaFree"}) {
         auto it = values.find(string(key)+":");
         m.add(string(key)+"_kib",it==values.end() ? "null" : number(it->second));
     }
@@ -187,6 +189,8 @@ string System::describe(const Task& p, const string& path, bool thread) {
         obj.add("runnable_wait_ms_s",number(wait ? Reading(*wait/1e6) : Reading()));
     } else {
         obj.add("rss_kib",number(page_kib>0 && p.rss>=0 ? Reading(p.rss*double(page_kib)) : Reading()));
+        obj.add("thread_count",p.threads>0?std::to_string(p.threads):"null");
+        obj.add("fd",resources.get(p.id,p.start));
     }
     return obj.str();
 }
@@ -220,6 +224,7 @@ string System::processes() {
             if (!candidates.empty()) break;
         }
     }
+    resources.begin(last_ms);
     unsigned count = 0, threads = 0;
     for (auto& pid : candidates) {
         if (!digits(pid)) continue;
@@ -242,6 +247,7 @@ string System::processes() {
             ++threads;
             found = true;
         }
+        resources.observe(files,path,p.id,p.start);
         Task check;
         if ((type=="tid" && !found) || !task_stat(files.read(path+"/stat"),check) || check.start!=p.start) continue;
         Object item;
