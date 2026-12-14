@@ -26,7 +26,7 @@ For the tested camera topology, copy [camera.example.json](../web/camera.example
 
 ### Accelerator timing
 
-With P1 and later, a camera worker timing profile needs `"cameraDetail": true` alongside `timing`, as in the example. Timing is blocked if the client list is missing. For routine lightweight monitoring omit both fields to retain on-demand diagnostics. Older agents already collect details. Remove `cameraDetail` for them to avoid passing an unsupported switch.
+Camera worker timing requires an empty client list. With P34b, allow `clients` in `modules`, select it alone and let the baseline fill before starting timing. Keep the detail period long enough for setup and recovery. Expiry cancels timing. Alternatively set `"cameraDetail": true` alongside `timing` as in the example, without a module allowlist. For routine monitoring omit both fields. Older agents without the `cameraDetail` switch already supply detail. [P34b board check and cost](active-validation.md)
 
 The `timing` object enables a manual control. A session adds a short-lived timing process and SSH connection. Tracing requires tracefs access and compatible symbols. The gateway never elevates privileges. [Probe scope and cleanup](migration.md#p11)
 
@@ -37,9 +37,9 @@ The `timing` object enables a manual control. A session adds a short-lived timin
 
 Select exactly one. The web gateway checks the automatic mode against a recent, healthy snapshot with valid result age, pre-roll ready, no active recording and no RTSP clients. Both the summary and the client list must confirm zero connections. A SETUP connection alone blocks timing. When these conditions disappear, the camera generation changes or selected error counters increase, the gateway closes the session on the next sample. Disconnects never restart timing automatically.
 
-Select **Sample for 60 s** to start or **Stop now** to end the shared session. Pausing one view keeps timing active. Closing the last tab stops timing immediately. With a camera profile, CSV exports have 25 columns, or 36 when the window includes timing data. Avoid concurrent probes. Use `rkcammon --basic` for a passive terminal check.
+Select **Start timing** for the configured duration or **Stop now** to end the shared session. Pausing one view keeps timing active. Closing the last tab stops timing immediately. With a camera profile, CSV exports have 25 columns, or 36 when the window includes timing data. Avoid concurrent probes. Use `rkcammon --basic` for a passive terminal check.
 
-For a supervised CLI check on an authorized test system, use `build/edgescope-timing --camera-unit example.service --seconds 5` or `build/edgescope-timing --pid 1234 --seconds 5`. The CLI does not run the web gateway's idle checks. Verify workload state before starting.
+On an authorized test system, first use `build/edgescope-timing --check-camera example.service --seconds 15` to check the process chain, symbols and idle state without attaching. For a short active check use `build/edgescope-timing --camera-unit example.service --seconds 5`. This helper monitors the camera independently. Setup counts towards its budget. A camera stop can report a condition such as `supervisor-ambiguous` or `changed-stale`. Fixed `--pid` mode skips camera protection. Verify cleanup after any interruption.
 
 ### S22 bookmarks and rollback
 

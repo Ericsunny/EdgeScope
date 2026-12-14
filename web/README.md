@@ -42,7 +42,7 @@
 
 ### 加速器计时
 
-P1 及后续版本中，按相机单元定位计时进程需要在设备配置中设置 `"cameraDetail": true`，与 `timing` 同级。示例已设置。缺少客户端列表时禁止启动计时。日常低开销监控可同时省略 `timing` 和 `cameraDetail`，保留按需诊断。旧采集器默认已有详情，请去掉 `cameraDetail`，避免传入旧程序无法识别的参数。[设备发现和紧凑传输](../docs/guide.md#discovery-and-compact-streams--设备发现和紧凑传输)
+自动定位相机工作进程计时必须确认连接列表为空。P34b 可在 `modules` 中允许 `clients`，单选该项，先积累基线再开启计时。详情时长需覆盖挂载和恢复，提前到期会撤销计时。也可按示例把 `"cameraDetail": true` 与 `timing` 同级配置，此时不设置模块白名单。日常监控可省略这两项。旧采集器已有详情，不传 `cameraDetail`。[P34b 实板验证与开销](../docs/active-validation.md) · [设备发现和紧凑传输](../docs/guide.md#discovery-and-compact-streams--设备发现和紧凑传输)
 
 配置 `timing` 后可手动启动计时。每次会话临时增加一个计时进程和一条 SSH 连接。需要 tracefs 访问权限和匹配的函数符号。网关不会自动提权。[探针范围与清理](../docs/migration.md#p11)
 
@@ -53,9 +53,9 @@ P1 及后续版本中，按相机单元定位计时进程需要在设备配置�
 
 两种方式只能选一种。自动定位模式要求网关收到新鲜、健康且结果年龄有效的快照，预录已就绪、无事件写入。汇总和逐客户端列表均须确认无 RTSP 连接。即使只有一条 SETUP 连接也无法启动。条件不再满足、采集或检测代次变化、相关错误计数增长时，网关会在收到相应样本后结束计时。断线重连不会自动启动探针。
 
-点击**采样 60 秒**启动，点击**立即停止**结束共享会话。暂停单页不影响计时，关闭最后一页立即停止探针。相机模式导出 25 列 CSV，有计时数据时导出 36 列。避免同时挂载探针。终端只读核查可用 `rkcammon --basic`。
+点击**开启计时**按配置时长启动，点击**立即停止**结束共享会话。暂停单页不影响计时，关闭最后一页立即停止探针。相机模式导出 25 列 CSV，有计时数据时导出 36 列。避免同时挂载探针。终端只读核查可用 `rkcammon --basic`。
 
-在已获准的测试系统上，可用 `build/edgescope-timing --camera-unit example.service --seconds 5` 或 `build/edgescope-timing --pid 1234 --seconds 5` 短测。命令行不会执行网页网关的空闲检查，启动前应核实业务状态。
+在已获准的测试系统上，先运行 `build/edgescope-timing --check-camera example.service --seconds 15`，无挂载核对进程链、符号和空闲状态。短时主动验证可用 `build/edgescope-timing --camera-unit example.service --seconds 5`。助手独立检查相机，挂载消耗计时预算，保护触发时可返回 `supervisor-ambiguous`、`changed-stale` 等条件。固定 `--pid` 模式跳过相机保护。中断后核实资源清理。
 
 ### S22 书签与回退
 

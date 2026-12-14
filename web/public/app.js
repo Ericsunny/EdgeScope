@@ -349,15 +349,19 @@ function renderTiming(){
   const {active,reading:r,failed}=timing
   const ms=n=>format(n,2,' ms')
   const camera=rows.at(-1)?.camera
-  const blocked=timing.restricted && !active && !camera?.timingSafe
+  const incompatible=detail?.active.length && !(timing.restricted && detail.active.join(',')==='clients')
+  const blocked=!active && (incompatible || (timing.restricted && !camera?.timingSafe))
   const missingList=blocked && camera?.state==='live' && camera.preroll && camera.recording===false &&
     camera.clients===0 && !Array.isArray(camera.diagnostic?.clients)
   $('timeToggle').disabled=!active && (state!=='live' || blocked)
   put('timeToggle',active?T('立即停止'):T('开启计时')+' '+timing.seconds+' s')
-  const note=state!=='live'?T('连接中断'):missingList?T('缺少预览连接列表，请检查 cameraDetail 配置和读取权限'):
+  const note=state!=='live'?T('连接中断'):incompatible?T('请先停止其他详情'):missingList?T('请单开预览连接与写入，或检查 cameraDetail 和读取权限'):
     blocked?T('需等预录就绪、无事件写入且无预览连接'):failed?T('计时提前结束，请检查权限、进程与符号'):
     active?(r?T('剩余 ')+r.left+' s':T('等待探针数据')):T('按需启用，可能影响时延')
   put('timeStatus',note+(r?' · '+(active?'':T('上次采样 '))+clock(r.at):'')+
+    (failed && timing.reason?' · '+T('保护条件')+' '+timing.reason:'')+
+    (finite(r?.helper_cpu_pct)?' · '+T('计时助手 CPU')+' '+format(r.helper_cpu_pct,2,'%'):'')+
+    (finite(r?.setup_ms)?' · '+T('挂载耗时')+' '+format(r.setup_ms,0,' ms'):'')+
     (r?.loss?' · '+T('追踪丢失，当前窗口无效'):''))
   facts('apiTimes',[['RKNN run',ms(r?.run_ms)],['RKNN get',ms(r?.get_ms)],
     [T('后处理耗时'),ms(r?.post_ms)],[T('其余耗时'),ms(r?.other_ms)]])

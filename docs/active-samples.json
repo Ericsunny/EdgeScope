@@ -1,0 +1,176 @@
+{
+  "schema": "p34b-idle/1",
+  "date": "2026-12-14",
+  "source": "RK3568 S26, 30/15, native cameraDetail + taskDetail, independent v2 reference",
+  "fields": {
+    "cpuTicks": "user nice system idle iowait irq softirq steal",
+    "threadDelta": "runtime_ns wait_ns voluntary involuntary",
+    "timing": "edgescope-timing/1 readings, guard and child counters cumulative, setup copied across reports"
+  },
+  "runs": [
+    {
+      "round": 2,
+      "relayClosedMs": 12615.5792,
+      "impact": "complete",
+      "windows": [
+        {
+          "phase": "before",
+          "taskSeconds": 7.2,
+          "cameraSeconds": 6.731733384,
+          "completed": 202,
+          "driverAdvance": 202,
+          "accepted": 101,
+          "cpuTicks": [222,5,310,2310,3,0,11,0],
+          "latestAgeMs": [54.402624,52.063522,53.11304,56.890932,53.558747,53.642181,52.930365,52.941508],
+          "readyToAcceptMs": [0.214375,1.782958,0.599084,0.166833,0.743166,0.166833,0.32725,0.2275],
+          "dqToCompleteMs": [13.380502,12.915293,13.64796,13.904918,14.085752,15.167543,13.524293,13.438835],
+          "threadDelta": {
+            "supervisor": [40429086,2125665,178,1],
+            "recorder": [362421047,59429459,488,171],
+            "mpp_h264e": [106092180,31557283,460,9],
+            "worker": [1215347034,25192208,962,68],
+            "agent": [87391539,6884502,22,11],
+            "agent_ssh": [2807875,96834,8,0]
+          }
+        },
+        {
+          "phase": "during",
+          "taskSeconds": 7.22,
+          "cameraSeconds": 6.731493926,
+          "completed": 202,
+          "driverAdvance": 202,
+          "accepted": 101,
+          "cpuTicks": [257,18,339,2238,1,0,15,0],
+          "latestAgeMs": [54.979518,55.810875,53.977649,55.985124,55.983773,54.026957,55.827147,53.834652],
+          "readyToAcceptMs": [0.128042,0.200667,0.168,0.164791,0.227208,0.097417,0.203291,0.123375],
+          "dqToCompleteMs": [13.856501,14.152001,17.11471,14.378918,14.45121,15.533085,13.350168,14.308584],
+          "threadDelta": {
+            "supervisor": [45460674,2298039,179,0],
+            "recorder": [375571336,57214624,525,135],
+            "mpp_h264e": [109115747,35168299,446,10],
+            "worker": [1340145331,38646303,970,96],
+            "agent": [72457999,3161374,21,5],
+            "agent_ssh": [3001250,357875,8,0],
+            "helper": [629305214,172128742,4837,145],
+            "helper_ssh": [2511832,44625,8,0]
+          }
+        },
+        {
+          "phase": "after",
+          "taskSeconds": 7.19,
+          "cameraSeconds": 7.335933237,
+          "completed": 220,
+          "driverAdvance": 220,
+          "accepted": 110,
+          "cpuTicks": [267,3,322,2312,0,0,13,0],
+          "latestAgeMs": [52.18211,56.664461,56.576026,57.861502,56.139359,55.794709,54.670198,54.976639],
+          "readyToAcceptMs": [0.427,0.138833,3.054625,0.214667,0.540458,2.736708,0.46375,1.718209],
+          "dqToCompleteMs": [12.942126,13.330335,15.355751,13.886835,16.511252,15.880168,14.082543,13.479376],
+          "threadDelta": {
+            "supervisor": [42787292,3230206,178,6],
+            "recorder": [369743919,57997908,490,174],
+            "mpp_h264e": [108460667,30463207,454,5],
+            "worker": [1212296535,20412876,970,59],
+            "agent": [63312960,2538959,21,6],
+            "agent_ssh": [3155542,29750,10,1]
+          }
+        }
+      ],
+      "timing": [
+        {"setup_ms":474.39509,"elapsed_ms":1035.723562,"setup_cpu_ms":187.477791,"helper_cpu_pct":7.810875118,"guard_checks":3,"child_checks":0,"run_ms":41.18328571,"get_ms":4.911,"post_ms":0.7139285714,"post_cpu_ms":0.7139285714,"wait_ms":37.14664286,"detect_ms":48.75342857,"infer_ms":47.76171429,"other_ms":0.9535,"rga":0.6335667394,"jobs":15,"calls":14,"left":10,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.005642,"setup_cpu_ms":187.477791,"helper_cpu_pct":6.901698361,"guard_checks":5,"child_checks":0,"run_ms":40.74973333,"get_ms":4.422666667,"post_ms":0.5998,"post_cpu_ms":0.5998,"wait_ms":38.18593333,"detect_ms":47.55,"infer_ms":46.61626667,"other_ms":0.8440666667,"rga":0.6668962375,"jobs":15,"calls":15,"left":9,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.034601,"setup_cpu_ms":187.477791,"helper_cpu_pct":8.437484355,"guard_checks":7,"child_checks":0,"run_ms":41.488,"get_ms":5.262,"post_ms":0.8717999998,"post_cpu_ms":0.8642666665,"wait_ms":37.0208,"detect_ms":49.62593333,"infer_ms":48.63413333,"other_ms":1.012333333,"rga":0.6559773024,"jobs":15,"calls":15,"left":8,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.059517,"setup_cpu_ms":187.477791,"helper_cpu_pct":8.661517592,"guard_checks":9,"child_checks":0,"run_ms":41.41233333,"get_ms":5.197266667,"post_ms":0.8022000001,"post_cpu_ms":0.7948666667,"wait_ms":37.03453333,"detect_ms":49.4788,"infer_ms":48.446,"other_ms":1.0342,"rga":0.6529611376,"jobs":15,"calls":15,"left":7,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.200809,"setup_cpu_ms":187.477791,"helper_cpu_pct":8.508561304,"guard_checks":11,"child_checks":0,"run_ms":41.8412,"get_ms":5.232,"post_ms":0.7926000002,"post_cpu_ms":0.7856000001,"wait_ms":36.9954,"detect_ms":49.84646667,"infer_ms":48.8664,"other_ms":1.0006,"rga":0.6559682755,"jobs":15,"calls":15,"left":6,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.036892,"setup_cpu_ms":187.477791,"helper_cpu_pct":8.239668022,"guard_checks":13,"child_checks":0,"run_ms":41.14573333,"get_ms":5.2424,"post_ms":0.8681333334,"post_cpu_ms":0.8495333334,"wait_ms":36.96693333,"detect_ms":49.22406667,"infer_ms":48.277,"other_ms":1.020733333,"rga":0.6549758369,"jobs":15,"calls":15,"left":5,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.008225,"setup_cpu_ms":187.477791,"helper_cpu_pct":9.537501254,"guard_checks":15,"child_checks":0,"run_ms":42.50106667,"get_ms":5.642133333,"post_ms":0.8723333333,"post_cpu_ms":0.8691333332,"wait_ms":37.12853333,"detect_ms":50.97906667,"infer_ms":50.10293333,"other_ms":1.0874,"rga":0.6604945675,"jobs":15,"calls":15,"left":4,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.018767,"setup_cpu_ms":187.477791,"helper_cpu_pct":9.314982186,"guard_checks":17,"child_checks":0,"run_ms":41.7436,"get_ms":5.620866667,"post_ms":0.8972666667,"post_cpu_ms":0.8618000001,"wait_ms":36.97726667,"detect_ms":50.34953333,"infer_ms":49.42286667,"other_ms":1.161133334,"rga":0.6539877266,"jobs":15,"calls":15,"left":3,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1000.014809,"setup_cpu_ms":187.477791,"helper_cpu_pct":8.476091178,"guard_checks":19,"child_checks":0,"run_ms":41.1426,"get_ms":5.6508,"post_ms":0.8307333334,"post_cpu_ms":0.8307333334,"wait_ms":36.9674,"detect_ms":49.6758,"infer_ms":48.6886,"other_ms":1.064466666,"rga":0.6548903015,"jobs":15,"calls":15,"left":2,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":1015.715811,"setup_cpu_ms":187.477791,"helper_cpu_pct":7.948159133,"guard_checks":21,"child_checks":0,"run_ms":41.12273333,"get_ms":5.152533333,"post_ms":0.8122000002,"post_cpu_ms":0.8122000002,"wait_ms":37.16073333,"detect_ms":48.9504,"infer_ms":48.04306667,"other_ms":0.9555999999,"rga":0.6483112626,"jobs":15,"calls":15,"left":1,"loss":false},
+        {"setup_ms":474.39509,"elapsed_ms":478.227589,"setup_cpu_ms":187.477791,"helper_cpu_pct":7.690306633,"guard_checks":21,"child_checks":0,"run_ms":41.622125,"get_ms":5.32175,"post_ms":0.8397499998,"post_cpu_ms":0.8332499998,"wait_ms":37.02575,"detect_ms":49.898625,"infer_ms":48.9865,"other_ms":1.202875,"rga":0.7308235827,"jobs":8,"calls":8,"left":0,"loss":false}
+      ]
+    },
+    {
+      "round": 3,
+      "relayClosedMs": 12671.4717,
+      "impact": "complete",
+      "windows": [
+        {
+          "phase": "before",
+          "taskSeconds": 7.2,
+          "cameraSeconds": 7.201740473,
+          "completed": 216,
+          "driverAdvance": 216,
+          "accepted": 107,
+          "cpuTicks": [189,3,300,2297,2,0,20,0],
+          "latestAgeMs": [53.490343,60.267277,61.419378,58.549103,52.978668,56.467859,62.23871,53.380018],
+          "readyToAcceptMs": [0.377417,0.221083,0.31325,0.125417,0.449459,0.230125,0.208834,0.104709],
+          "dqToCompleteMs": [13.84571,13.585252,14.611043,15.032502,15.596002,13.337335,13.217751,14.673168],
+          "threadDelta": {
+            "supervisor": [44069668,2665540,179,6],
+            "recorder": [396398467,61684198,505,163],
+            "mpp_h264e": [106873360,30164452,446,10],
+            "worker": [1314401157,27109867,968,94],
+            "agent": [78688582,2923375,22,2],
+            "agent_ssh": [2979375,133291,7,0]
+          }
+        },
+        {
+          "phase": "during",
+          "taskSeconds": 7.26,
+          "cameraSeconds": 7.198875849,
+          "completed": 216,
+          "driverAdvance": 216,
+          "accepted": 108,
+          "cpuTicks": [163,21,318,2253,0,0,14,0],
+          "latestAgeMs": [52.18207,52.548885,53.623076,54.44942,56.753444,61.031836,55.231235,52.298751],
+          "readyToAcceptMs": [1.11125,0.749,0.107625,0.102084,0.201834,0.179666,0.208834,1.687583],
+          "dqToCompleteMs": [14.497001,20.773502,13.325668,14.110834,13.517584,13.687918,13.425418,13.435626],
+          "threadDelta": {
+            "supervisor": [46310880,2707540,180,4],
+            "recorder": [389503076,58904293,524,150],
+            "mpp_h264e": [106932624,37048081,456,9],
+            "worker": [1338173656,21852747,975,48],
+            "agent": [81202043,6592041,21,21],
+            "agent_ssh": [3236625,54250,9,0],
+            "helper": [614594953,159948425,4799,150],
+            "helper_ssh": [3085544,0,8,0]
+          }
+        },
+        {
+          "phase": "after",
+          "taskSeconds": 7.185,
+          "cameraSeconds": 6.733476802,
+          "completed": 202,
+          "driverAdvance": 202,
+          "accepted": 100,
+          "cpuTicks": [143,5,265,2307,0,0,19,0],
+          "latestAgeMs": [52.568411,52.82722,57.045857,61.323125,56.835273,53.381415,55.695814,59.21279],
+          "readyToAcceptMs": [1.346917,0.387625,3.351834,0.406584,0.217583,1.144792,2.956334,0.14175],
+          "dqToCompleteMs": [13.10896,14.978335,16.632668,16.428502,14.441876,13.994752,15.034834,13.403376],
+          "threadDelta": {
+            "supervisor": [42038495,3400044,178,1],
+            "recorder": [380187352,69324124,487,166],
+            "mpp_h264e": [106578501,35834462,449,7],
+            "worker": [1227004061,32537965,968,105],
+            "agent": [72347627,2800081,23,10],
+            "agent_ssh": [3054332,215333,10,1]
+          }
+        }
+      ],
+      "timing": [
+        {"setup_ms":523.784136,"elapsed_ms":1003.133434,"setup_cpu_ms":207.869418,"helper_cpu_pct":7.390920439,"guard_checks":3,"child_checks":0,"run_ms":40.93206667,"get_ms":4.6352,"post_ms":0.7230000001,"post_cpu_ms":0.7230000001,"wait_ms":37.14466667,"detect_ms":48.20346667,"infer_ms":47.29226667,"other_ms":1.002,"rga":0.6989100117,"jobs":16,"calls":15,"left":10,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1035.431104,"setup_cpu_ms":207.869418,"helper_cpu_pct":6.490276537,"guard_checks":5,"child_checks":0,"run_ms":40.66813333,"get_ms":4.490133334,"post_ms":0.6463999999,"post_cpu_ms":0.6393333333,"wait_ms":37.94413333,"detect_ms":47.50213333,"infer_ms":46.6268,"other_ms":0.8221333334,"rga":0.6419548315,"jobs":15,"calls":15,"left":9,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1001.357643,"setup_cpu_ms":207.869418,"helper_cpu_pct":8.383779421,"guard_checks":7,"child_checks":0,"run_ms":41.90486667,"get_ms":5.4536,"post_ms":0.8935333335,"post_cpu_ms":0.8935333335,"wait_ms":37.0352,"detect_ms":50.37773333,"infer_ms":49.3822,"other_ms":1.1302,"rga":0.653812356,"jobs":15,"calls":15,"left":8,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1000.103267,"setup_cpu_ms":207.869418,"helper_cpu_pct":8.663230074,"guard_checks":9,"child_checks":0,"run_ms":41.59086667,"get_ms":5.416866667,"post_ms":0.9385999999,"post_cpu_ms":0.9385999999,"wait_ms":36.99046667,"detect_ms":49.8972,"infer_ms":48.99373333,"other_ms":1.0474,"rga":0.6554323154,"jobs":15,"calls":15,"left":7,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1000.354142,"setup_cpu_ms":207.869418,"helper_cpu_pct":8.388191989,"guard_checks":11,"child_checks":0,"run_ms":41.59793333,"get_ms":5.369266667,"post_ms":0.8994,"post_cpu_ms":0.8915333334,"wait_ms":36.95426667,"detect_ms":49.73793333,"infer_ms":48.82113333,"other_ms":0.9545333331,"rga":0.6596663846,"jobs":15,"calls":15,"left":6,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1000.035226,"setup_cpu_ms":207.869418,"helper_cpu_pct":7.958084769,"guard_checks":13,"child_checks":0,"run_ms":41.22133333,"get_ms":4.880533333,"post_ms":0.8586,"post_cpu_ms":0.8586,"wait_ms":36.99333333,"detect_ms":48.8846,"infer_ms":47.95673333,"other_ms":0.9962666666,"rga":0.6517770406,"jobs":15,"calls":15,"left":5,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1000.072558,"setup_cpu_ms":207.869418,"helper_cpu_pct":8.60773194,"guard_checks":15,"child_checks":1,"run_ms":41.227,"get_ms":5.390733333,"post_ms":0.8756,"post_cpu_ms":0.8756,"wait_ms":36.94013333,"detect_ms":49.40573333,"infer_ms":48.511,"other_ms":1.017666666,"rga":0.6573523037,"jobs":15,"calls":15,"left":4,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1000.302809,"setup_cpu_ms":207.869418,"helper_cpu_pct":8.531269655,"guard_checks":17,"child_checks":1,"run_ms":41.58746667,"get_ms":5.141666667,"post_ms":0.8200666668,"post_cpu_ms":0.8200666668,"wait_ms":36.95906667,"detect_ms":49.5662,"infer_ms":48.625,"other_ms":1.0758,"rga":0.6537020532,"jobs":15,"calls":15,"left":3,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1034.538604,"setup_cpu_ms":207.869418,"helper_cpu_pct":8.59367448,"guard_checks":19,"child_checks":1,"run_ms":41.5064,"get_ms":4.957,"post_ms":0.7010666666,"post_cpu_ms":0.7010666666,"wait_ms":36.9958,"detect_ms":49.12186667,"infer_ms":48.17513333,"other_ms":1.010666667,"rga":0.6287827228,"jobs":15,"calls":15,"left":2,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":1029.188187,"setup_cpu_ms":207.869418,"helper_cpu_pct":9.286310823,"guard_checks":21,"child_checks":1,"run_ms":42.4304375,"get_ms":5.430125,"post_ms":0.7936874998,"post_cpu_ms":0.7936874998,"wait_ms":37.202875,"detect_ms":50.4400625,"infer_ms":49.574375,"other_ms":0.920125,"rga":0.6811193608,"jobs":16,"calls":16,"left":1,"loss":false},
+        {"setup_ms":523.784136,"elapsed_ms":399.88579,"setup_cpu_ms":207.869418,"helper_cpu_pct":7.259033135,"guard_checks":21,"child_checks":1,"run_ms":41.03233333,"get_ms":4.9285,"post_ms":0.8334999999,"post_cpu_ms":0.7879999999,"wait_ms":36.97,"detect_ms":48.51683333,"infer_ms":47.682,"other_ms":0.8876666667,"rga":0.6539367151,"jobs":6,"calls":6,"left":0,"loss":false}
+      ]
+    }
+  ]
+}

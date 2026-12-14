@@ -61,7 +61,9 @@ The sign of the worker wait change was similar (+0.25 ms/s). Both controls inclu
 
 推理线程等待同向变化约 +0.25 ms/s。两组仍有首尾读取成本，不能证明零扰动。
 
-## Active timing candidate / 主动计时候选
+## Earlier active timing candidate / 早期主动计时候选
+
+[Subsequent P34b fix and completed retests / 后续 P34b 修复与完整复验](active-validation.md)
 
 **Incomplete. No replacement of the installed command.** This section describes an isolated timing candidate outside the accepted P34a release. First attempt was stopped by a test assertion after 2.1 s without a timing row. A delayed fixture and non-attaching preflight passed before the second attempt. The retry included setup in a 15 s budget, with a separate stop before 18 s. Setup measured 495 ms inside the helper. Six complete one-second reports contained 90 matched calls, 91 device-wide RGA jobs and no reported trace loss. Mean RKNN run/get 41.46/5.09 ms, preparation through result 49.27 ms, mean RGA busy estimate 0.665%. Jobs are not per-frame attribution. The helper then emitted `camera safety stop` with nine seconds remaining in the last report. No automatic retry. The exact failed predicate was not logged. The active helper exited before its ending task read. This invalidates the planned during-window thread and helper CPU comparison. Do not substitute an estimate or zero.
 
@@ -71,9 +73,9 @@ The independent gateway recorded 10 before, 9 request-active and 4 recovery samp
 
 网关记录开启前 10 条、请求期间 9 条、恢复 4 条。请求期间含启动，和六条有效计时范围不同。对应帧率 30.007/29.999/30.010，接受率 15.057/14.934/15.005，最新年龄均值 55.85/55.21/63.04 ms。恢复首条为 89.94 ms，只有四条，未达到五条阈值，仅作描述。两次尝试期间整机 CPU 采样峰值 42.22% 和 36.62%，包含其他任务，不能全归给探针。之后另取十秒被动复核为 29.999 fps、14.902 Hz、平均年龄 56.17 ms。
 
-Both attempts ended with no leftover private instances, uprobe definitions or temporary processes. Camera instance and pre-roll were stable, with no new gaps, stale results or encode/return failures. Exact v2 scripts, live RTSP backpressure and full active acceptance remain reasons to retain the existing tool.
+Both attempts ended with no leftover private instances, uprobe definitions or temporary processes. Camera instance and pre-roll were stable, with no new gaps, stale results or encode/return failures. At this point v2 scripts, live RTSP backpressure and active timing still required follow-up.
 
-两次结束均核对私有实例、探针定义、临时进程无残留。相机实例和预录稳定，丢帧、超龄、编码及归还失败无新增。旧脚本、真实 RTSP 背压和完整主动验收仍是保留旧工具的理由。
+两次结束均核对私有实例、探针定义、临时进程无残留。相机实例和预录稳定，丢帧、超龄、编码及归还失败无新增。当时旧脚本、真实 RTSP 背压和完整主动计时仍需跟进。
 
 ### Reproduction and limits / 复核入口
 

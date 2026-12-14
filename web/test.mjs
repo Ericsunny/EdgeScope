@@ -315,7 +315,39 @@ test('camera timing finds a fresh worker and stops when a viewer connects',()=>{
     assert.equal(r.timingState().active,false)
     assert.ok(children[1].stdin.writableEnded)
     assert.equal(r.startTiming(),false)
+    report(6,[])
+    assert.ok(r.startTiming())
+    report(7,[])
+    const interrupted=r.timingImpact
+    r.stopTiming()
+    assert.ok(interrupted.invalid)
+    assert.ok(r.startTiming())
+    assert.notEqual(r.timingImpact,interrupted)
+    assert.deepEqual(r.timingImpact.base,[])
   } finally {r.stop()}
+})
+
+test('a short camera client lease owns any timing nested inside it',()=>{
+  const timing={binary:'/opt/edgescope-timing',worker:'camera',seconds:12}
+  const d=make({...device,camera:'native',timing,modules:['clients','io'],target:{unit:'cam.service'}}).get('test')
+  const jobs=[]
+  const r=new Relay(d,()=>{const c=child();jobs.push(c);return c})
+  try{
+    r.join(client())
+    r.state='live'
+    assert.ok(r.setDetail(['clients'],20))
+    r.state='live'
+    r.history.push({at:Date.now(),camera:{state:'live',key:'x',health:1,preroll:true,
+      recording:false,clients:0,diagnostic:{clients:[]},age:54}})
+    assert.ok(r.startTiming())
+    assert.equal(r.timingState().seconds,12)
+    const active=r.timingImpact={running:true}
+    assert.ok(r.setDetail([],0))
+    assert.equal(active.invalid,true)
+    assert.equal(r.timingState().failed,false)
+    assert.ok(jobs[2].stdin.writableEnded)
+    assert.equal(r.timingState().active,false)
+  }finally{r.stop()}
 })
 
 test('an offline base stops timing and recovers without restarting the probe',async()=>{
@@ -424,6 +456,71 @@ test('timed modules are validated, shared, shed and never retried after disconne
     b.emit('close')
     assert.equal(r.input.child,null)
   } finally { r.stop() }
+})
+
+test('a late first report is accepted and loss releases the timing pipe',async()=>{
+  const p=make({...device,timing:{binary:'/opt/edgescope-timing',pid:7,seconds:15}}).get('test')
+  const jobs=[]
+  const r=new Relay(p,()=>{const c=child();jobs.push(c);return c})
+  try{
+    r.join(client())
+    jobs[0].stdout.write(JSON.stringify(sample())+'\n')
+    assert.ok(r.startTiming())
+    await wait(2300)
+    assert.ok(r.probe && !r.reading)
+    const row={schema:'edgescope-timing/1',left:12,calls:15,setup_ms:1310,elapsed_ms:1001}
+    jobs[1].stdout.write(JSON.stringify(row)+'\n')
+    assert.equal(r.reading.setup_ms,1310)
+    r.timingImpact={running:true}
+    jobs[1].stdout.write(JSON.stringify({...row,loss:true})+'\n')
+    assert.ok(!r.probe && r.timingFailed && jobs[1].stdin.writableEnded)
+    assert.equal(r.timingImpact.invalid,true)
+  }finally{r.stop()}
+})
+
+test('timing reports respect cleanup status, limit diagnostics and retain helper cost',()=>{
+  const profile=make({...device,timing:{binary:'/opt/edgescope-timing',pid:7,seconds:14}}).get('test')
+  const jobs=[]
+  const r=new Relay(profile,()=>{const c=child();jobs.push(c);return c})
+  try{
+    r.join(client())
+    jobs[0].stdout.write(JSON.stringify(sample())+'\n')
+    const terminal=JSON.stringify({schema:'edgescope-timing/1',left:0,calls:14,helper_cpu_pct:1.4,guard_checks:21})+'\n'
+    assert.ok(r.startTiming())
+    jobs[1].stderr.write('private path /home/user\ncamera safety stop: changed-stale\n')
+    jobs[1].emit('close',1)
+    assert.equal(r.timingState().reason,'changed-stale')
+    assert.ok(r.timingState().failed)
+    assert.ok(r.startTiming())
+    jobs[2].stdout.write(terminal)
+    jobs[2].emit('close',1)
+    assert.ok(r.timingState().failed)
+    assert.equal(r.timingState().reason,null)
+    assert.ok(r.startTiming())
+    jobs[3].stdout.write(terminal)
+    const active=r.timingImpact={running:true,invalid:false}
+    jobs[3].emit('close',0)
+    assert.equal(active.invalid,false)
+    assert.equal(r.reading.helper_cpu_pct,1.4)
+    assert.equal(r.reading.guard_checks,21)
+    assert.equal(r.timingState().failed,false)
+  } finally {r.stop()}
+})
+
+test('a zero countdown without process exit still trips the outer guard',async()=>{
+  const p=make({...device,timing:{binary:'/opt/edgescope-timing',pid:7,seconds:11}}).get('test')
+  const jobs=[]
+  const r=new Relay(p,()=>{const c=child();jobs.push(c);return c},{timing:50})
+  try{
+    r.join(client())
+    jobs[0].stdout.write(JSON.stringify(sample())+'\n')
+    assert.ok(r.startTiming())
+    jobs[1].stdout.write('{"schema":"edgescope-timing/1","left":0,"calls":6}\n')
+    assert.ok(r.timingState().active)
+    await wait(100)
+    assert.ok(r.timingState().failed && !r.probe && jobs[1].stdin.writableEnded)
+    assert.equal(jobs.length,2)
+  } finally {r.stop()}
 })
 
 test('timing requests need an exact origin, opt-in header and configured profile',async()=>{

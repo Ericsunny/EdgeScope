@@ -16,7 +16,7 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。常规采集在目标机�
 
 [P23–P28 · 进程资源、DMA-BUF、持续增长提示与实板开销](docs/resources.md)
 
-[P29–P34a · SSH 终端、观测开销与被动兼容](docs/terminal.md)
+[P29–P34 · SSH 终端、观测开销与兼容](docs/terminal.md) · [P34b · 主动计时保护与线程扰动实测](docs/active-validation.md)
 
 保留 GPU 频率。部分驱动每次读取 GPU 利用率约阻塞 100 ms，因此默认不读该项。使用 P0 或后续采集器时可加 `--gpu-busy`，或在网关设备配置中设置 `"gpuBusy": true`。未测利用率返回 null。
 

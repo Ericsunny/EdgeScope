@@ -9,8 +9,9 @@ CORE = $(filter-out agent/main.cpp,$(wildcard agent/*.cpp))
 .PHONY: all test
 all: $(BUILD)/edgescope $(BUILD)/edgescope-trace $(BUILD)/edgescope-timing
 
-$(BUILD)/edgescope-timing: timing/main.cpp timing/window.hpp timing/worker.hpp timing/elf.hpp agent/system.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< agent/system.cpp $(LDFLAGS) -o $@
+TIMING_CORE = agent/system.cpp agent/camera.cpp agent/diagnostics.cpp
+$(BUILD)/edgescope-timing: timing/main.cpp timing/window.hpp timing/guard.hpp timing/worker.hpp timing/elf.hpp $(TIMING_CORE) $(HEADERS) | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< $(TIMING_CORE) $(LDFLAGS) -o $@
 
 $(BUILD)/timing-target: tests/timing-target.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(FLAGS) $< -o $@
@@ -30,7 +31,7 @@ $(BUILD)/edgescope-trace: trace/main.cpp agent/system.cpp $(HEADERS) | $(BUILD)
 $(BUILD)/activity: tests/activity.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(FLAGS) $< -pthread $(LDFLAGS) -o $@
 
-$(BUILD)/timing-tests: tests/timing.cpp timing/window.hpp $(HEADERS) | $(BUILD)
+$(BUILD)/timing-tests: tests/timing.cpp timing/guard.hpp timing/window.hpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< -o $@
 
 $(BUILD)/locks: tests/locks.cpp trace/locks.hpp | $(BUILD)

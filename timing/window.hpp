@@ -7,6 +7,9 @@ namespace edge {
 // successful calls only. Device-wide jobs are a separate population.
 struct Window {
     int worker;
+    double setup_ms=0;
+    Reading setup_cpu_ms,helper_cpu_pct;
+    unsigned guards=0,overlaps=0;
     bool scheduler=false, driver=false, rga=false;
     explicit Window(int tid): worker(tid) {}
     struct Totals {
@@ -104,6 +107,12 @@ struct Window {
         Object o;
         o.add("schema",quote("edgescope-timing/1"));
         o.add("left",std::to_string(left));
+        o.add("setup_ms",number(setup_ms));
+        o.add("elapsed_ms",number(elapsed));
+        o.add("setup_cpu_ms",number(setup_cpu_ms));
+        o.add("helper_cpu_pct",number(helper_cpu_pct));
+        o.add("guard_checks",std::to_string(guards));
+        o.add("child_checks",std::to_string(overlaps));
         o.add("loss",sum.loss?"true":"false");
         o.add("calls",std::to_string(sum.loss?0:sum.count));
         auto mean=[&](const char* key,double value,bool exposed=true){

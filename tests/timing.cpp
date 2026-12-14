@@ -1,7 +1,24 @@
 #include "../timing/window.hpp"
+#include "../timing/guard.hpp"
 #include <cassert>
 
 int main() {
+    edge::CameraGuard guard;
+    assert(!guard.allow({"{}"}) && guard.reason=="snapshot");
+    std::string idle=R"({"instance":"10","recorder":3,"closing":0,"errors":0,"frame":{"phase":2,"health":1,"preroll_ready":1,"busy":0,"event":0,"queue_bytes":0,"clients":0,"throttled":0,"result_age":{"src_to_accept_ns":"51000000"},"epoch":1,"generation":1,"gaps":0,"stale":0,"encoder_failures":0,"return_failures":0,"failed":0,"opened":0,"recovery_count":0,"packet_alloc_failures":0,"preview_alloc_failures":0,"sent_ns":"1000000000","completed":30,"accepted":15},"diagnostics":{"clients":[]}})";
+    assert(guard.allow({idle}));
+    for (std::string key:{"busy","event","clients","stale","gaps","return_failures","throttled"}) {
+        auto row=idle;
+        row.at(row.find("\""+key+"\":0")+key.size()+3)='1';
+        assert(!guard.allow({row}) && !guard.reason.empty());
+    }
+    for (std::string key:{"stale","encoder_failures","return_failures","recovery_count"}) {
+        auto row=idle;
+        row.at(row.find("\""+key+"\":0")+key.size()+3)='1';
+        assert(!guard.allow({row}) && guard.reason=="changed-"+key);
+    }
+    idle.at(idle.find("1000000000"))='2';
+    assert(!guard.allow({idle}) && guard.reason=="frame-rate");
     edge::Window w(25);
     w.scheduler=w.driver=w.rga=true;
     w.read(" worker-25 [000] .... 1.000000: es_prep: (abc)");
@@ -10,7 +27,14 @@ int main() {
     w.read(" worker-25 [000] .... 1.000200: rga2_dma_flush_range <-rga2_try_set_reg");
     w.read("        irq-9 [001] d.h. 1.000600: rga2_irq <-__handle_irq_event_percpu");
     assert(w.phase==edge::Window::prep && w.sum.jobs==1);
-    w.report(1000,1);
+    w.helper_cpu_pct=1.25;
+    w.guards=10;
+    w.overlaps=1;
+    w.setup_ms=2400;
+    auto report=w.report(1000,1);
+    assert(edge::View{report}["setup_ms"].value()==2400);
+    assert(edge::View{report}["helper_cpu_pct"].value()==1.25);
+    assert(edge::View{report}["child_checks"].value()==1);
     w.event(25,1001,"es_infer:");
     w.event(25,1002,"es_run:");
     w.event(25,1003,"rknpu_submit_ioctl <-ioctl");

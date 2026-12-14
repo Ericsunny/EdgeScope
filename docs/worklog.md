@@ -101,3 +101,11 @@ On RK3568, omitting only the blocking GPU utilisation read in a temporary contro
 P0 将 GPU 利用率改为显式选项。保留首次快照缺测记录，补测同名父子进程后重跑。P1 让空闲采集跳过描述符遍历。P2 缓存设备名、限制枚举、支持按会话传输主机信息。复查发现自动计时需要空闲连接列表，计时示例单独开启详情。缺证据仍禁止启动。每步比较前一版，最后用 S26 与 P2 再做一次独立对照。未改动运行中的相机和网关。
 
 P0 makes GPU utilisation optional. The initial missing snapshot is documented. A parent and child fixture preceded a complete rerun. P1 skips idle descriptor walks. P2 bounds discovery, caches device names and supports sending host metadata once per session. Automatic timing requires a client list even when idle, so the timing example enables detail. Missing evidence still blocks timing. Each step has an adjacent comparison and a final separate S26 versus P2 control. The installed camera and gateway were left unchanged.
+
+## P34b · 2026-12-14
+
+[Run details and acceptance gates / 实测过程与验收标准](active-validation.md) · [Samples / 脱敏数据](active-samples.json)
+
+A passive comparison reproduced a scanner fork invalidating the worker lookup. The revised chain check, reason codes, guarded relay and passive preflight passed regression tests. The first diagnostic run lacked a timely close acknowledgement and was excluded. Two shorter runs completed, one during a confirmed scanner overlap. The helper used 8.59% of a core in matched windows. No camera or production monitoring changes.
+
+只读对照复现巡检子进程导致推理目标识别失败。父进程链校验、停止原因、网关保护和无挂载预检通过回归。首次定位未及时确认退出，剔除。缩短预算后两轮完整通过，其中一次捕获同名子进程重叠。助手在匹配窗口占单核 8.59%。未改相机或正式监控。

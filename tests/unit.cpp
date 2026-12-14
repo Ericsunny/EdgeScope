@@ -550,6 +550,19 @@ int main() {
         fs::remove(fx.root+"/proc/23/exe");
         fs::create_hard_link(fx.root+"/proc/21/exe",fx.root+"/proc/23/exe");
         assert(camera_worker(fsroot,"fixture.service")==23);
+        CameraChain chain;
+        fx.put("/proc/25/comm","camera_service\n");
+        fx.put("/proc/25/stat","25 (camera_service) R 10");
+        for (auto order:{"10 21 23 25","25 23 21 10","10 25 21 23 23"}) {
+            fx.put(group,order);
+            assert(camera_worker(fsroot,"fixture.service",chain)==23);
+            assert(chain.children==1 && chain.supervisor==10 && chain.recorder==21);
+        }
+        fx.put("/proc/25/stat","25 (camera_service) R 1");
+        assert(!camera_worker(fsroot,"fixture.service",chain) && chain.error=="supervisor-ambiguous");
+        fx.put("/proc/25/stat","25 (camera_service) Z 10");
+        assert(camera_worker(fsroot,"fixture.service",chain)==23 && !chain.children);
+        fx.put(group,"10 21 23");
         fx.put("/proc/23/stat","23 (exe) S 1");
         assert(!camera_worker(fsroot,"fixture.service"));
         fx.put("/proc/23/stat","23 (exe) S 21");

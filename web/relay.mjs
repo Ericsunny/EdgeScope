@@ -172,10 +172,11 @@ class Feed {
     const session = randomUUID().slice(0,12)
     let pending = ''
     const decoder = new StringDecoder('utf8')
-    const fail = () => {
+    let diagnostic=''
+    const fail = (code=null) => {
       if (this.child !== child) return
       this.detach()
-      this.offline()
+      this.offline(code,diagnostic)
       if (this.enabled) {
         const delay = Math.min(15000,this.times.retry*2**Math.min(5,this.fails++))
         this.retry = setTimeout(()=>this.start(),delay)
@@ -185,7 +186,10 @@ class Feed {
     child.once('close',fail)
     child.stdin.on('error',fail)
     child.stdout.on('error',fail)
-    child.stderr.resume()
+    if(this.captureStop) child.stderr.on('data',data=>{
+      diagnostic=(diagnostic+data.toString('utf8')).slice(-512)
+    })
+    else child.stderr.resume()
     this.watch = setTimeout(fail,this.times.first)
     child.stdout.on('data',bytes=>{
       if (this.child!==child) return
@@ -198,6 +202,7 @@ class Feed {
         try {
           if (line.length>524288) return fail()
           this.consume(line,session)
+          if(this.child!==child) return
           this.fails = 0
           clearTimeout(this.watch)
           this.watch = setTimeout(fail,this.times.stale)
@@ -231,6 +236,8 @@ export class Relay {
       // last stopped result and broadcast the reset to existing tabs.
       this.reading=null
       this.timingFailed=false
+      this.stopReason=null
+      this.timingImpact=null
       if(this.probe) this.stopTiming()
       else if(this.profile.timing) this.send('timing',this.timingState())
       this.state='offline'
@@ -257,7 +264,11 @@ export class Relay {
   }
   setDetail(names,seconds){
     const p=this.profile
-    if(!p.allowed || !this.clients.size || this.probe) return false
+    if(!p.allowed || !this.clients.size) return false
+    if(this.probe){
+      if(names.length || !this.selection) return false
+      this.stopTiming()
+    }
     if(names.length){
       if(this.selection || this.state!=='live' || new Set(names).size!==names.length ||
           !names.every(n=>p.allowed.includes(n)) || !Number.isInteger(seconds) || seconds<1 || seconds>60)
@@ -285,39 +296,58 @@ export class Relay {
     return true
   }
   timingState(){
-    return {seconds:this.profile.seconds,active:!!this.probe,reading:this.reading??null,failed:!!this.timingFailed,
+    return {reason:this.stopReason??null,seconds:this.profile.seconds,active:!!this.probe,reading:this.reading??null,failed:!!this.timingFailed,
       restricted:!!this.profile.cameraWorker}
   }
   startTiming(){
-    if(!this.profile.timing || this.probe || this.selection || !this.clients.size || this.state!=='live') return false
+    if(!this.profile.timing || this.probe || !this.clients.size || this.state!=='live') return false
+    // A native camera can use a short client-list lease instead of a
+    // permanent descriptor walk. The shorter of the two lifetimes wins.
+    if(this.selection && !(this.profile.cameraWorker && this.selection.join(',')==='clients')) return false
     if(this.profile.cameraWorker){
       const point=this.history.at(-1)
       if(!timingSafe(point?.camera) || Date.now()-point.at>2000) return false
       this.probeKey=point.camera.key
+      // A restart between two base samples cannot share the previous run.
+      if(this.timingImpact?.running) this.timingImpact=new Impact()
     }
     this.reading=null
     this.timingFailed=false
+    this.stopReason=null
     const probe=this.probe=new Feed(this.profile.timing,this.open,this.times,line=>{
       const row=JSON.parse(line)
       if(row.schema!=='edgescope-timing/1' || !Number.isInteger(row.left) || row.left<0 ||
           row.left>60 || !Number.isSafeInteger(row.calls) || row.calls<0) throw Error('Invalid timing')
       const values={}
-      for(const key of ['run_ms','get_ms','post_ms','post_cpu_ms','wait_ms','detect_ms','infer_ms','other_ms','rga','jobs'])
+      for(const key of ['setup_ms','elapsed_ms','setup_cpu_ms','helper_cpu_pct','guard_checks','child_checks','run_ms','get_ms','post_ms','post_cpu_ms','wait_ms','detect_ms','infer_ms','other_ms','rga','jobs'])
         values[key]=Number.isFinite(row[key]) && row[key]>=0?row[key]:null
       this.reading={at:Date.now(),...values,calls:row.calls,left:row.left,loss:row.loss===true}
       this.send('timing',this.timingState())
-    },()=>this.stopTiming(!this.reading || this.reading.left>0))
-    this.deadline=setTimeout(()=>this.stopTiming(true),this.times.timing??65000)
+      if(row.loss) this.stopTiming(true)
+    },(code,diagnostic)=>{
+      // A final reading does not establish successful tracefs cleanup.
+      const failed=code!==0 || !this.reading || this.reading.left>0
+      if(failed){
+        const reason=diagnostic?.match(/^camera (?:safety stop|preflight|changed during setup): ([a-z0-9_-]{1,55})\r?$/m)
+        this.stopReason=reason?.[1]??null
+      }
+      this.stopTiming(failed)
+    })
+    probe.captureStop=true
+    this.deadline=setTimeout(()=>this.stopTiming(true),this.times.timing??((this.profile.seconds??60)*1000+3000))
     try { probe.start() } catch { this.stopTiming(true); return false }
     this.send('timing',this.timingState())
     return true
   }
-  stopTiming(failed=false){
+  stopTiming(failed=null){
     if(!this.probe) return
     clearTimeout(this.deadline)
     this.probe.stop()
     this.probe=null
-    this.timingFailed=failed
+    // Only the close handler can confirm a successful end. A manual
+    // cancellation is quiet but cannot produce a completed comparison.
+    this.timingFailed=failed===true
+    if(failed!==false && this.timingImpact?.running) this.timingImpact.invalid=true
     this.send('timing',this.timingState())
   }
   join(res) {
@@ -355,6 +385,8 @@ export class Relay {
     this.stopTiming()
     this.reading=null
     this.timingFailed=false
+    this.stopReason=null
+    this.timingImpact=null
     this.clearDetail()
     this.input.stop()
     this.monitor?.stop()
@@ -381,8 +413,19 @@ export class Relay {
     if(hints.length) target.growth=hints
     if (this.camera) {
       if(this.profile.native){
-        const comparison=this.impact.step(packet,this.probe?'timing':packet.modules)
-        if(comparison) p.impact=comparison
+        const detail=this.impact.step(packet,packet.modules)
+        if(detail) p.impact=detail
+        if(this.profile.cameraWorker){
+          // A client-list lease can span the full timing experiment. Use
+          // its own preceding samples as the reference, with identical work.
+          const mode=packet.modules??''
+          if(!this.timingImpact || this.timingMode!==mode){
+            this.timingImpact=new Impact()
+            this.timingMode=mode
+          }
+          const timing=this.timingImpact.step(packet,this.probe?'timing':'')
+          if(timing) p.impact=timing
+        }
         this.camera.read(JSON.stringify(packet.camera??{unavailable:true}),p.at)
         delete packet.camera
       }
@@ -406,6 +449,7 @@ export class Relay {
     this.latest=packet
     if(this.selection){
       if(packet.modules!==this.selection.join(',')) {
+        this.stopTiming()
         if(this.profile.share){
           const lease=this.selection
           queueMicrotask(()=>{if(this.selection===lease) this.setDetail([],0)})

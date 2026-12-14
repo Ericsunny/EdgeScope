@@ -83,12 +83,20 @@ Opt in on both sides with `edgescope watch --share` and `"share":true`. Same exe
 
 旧脚本依赖 v2 数字时间戳，supervisor 和 legacy 显式转交独立安装的旧程序并强制只读。旧版缺失或指向自身时拒绝执行。
 
-**P34a verified, P34b withheld / 被动通过，主动暂缓。** The isolated entry and alias read the panel, passive fallback and v2 supervisor stream. Journal lines and the live socket agreed on zero RTSP clients. Two ISP counters advanced with no driver loss. Socket change and backpressure parsing have fixture coverage only in this round. The active candidate collected six timing reports but stopped early. Keep the original command installed.
+**P34a verified / 被动兼容通过** · The isolated entry and alias read the panel, passive fallback and v2 supervisor stream. Journal lines and the live socket agreed on zero RTSP clients. Two ISP counters advanced with no driver loss. Socket change and backpressure parsing have fixture coverage only in this round. The first active build stopped after six reports. See P34b below for the subsequent fix. Keep the original command installed.
 
-独立入口和临时别名实测面板、旧版只读回退及 v2 数据。日志与实时状态一致，RTSP 客户端为零。两路 ISP 计数递增，驱动丢帧为零。连接变化及背压解析本轮仅用测试数据验证。主动候选取得六条计时后提前停止，保留原命令。
+独立入口和临时别名实测面板、旧版只读回退及 v2 数据。日志与实时状态一致，RTSP 客户端为零。两路 ISP 计数递增，驱动丢帧为零。连接变化及背压解析本轮仅用测试数据验证。早期主动候选取得六条计时后提前停止，后续修复见下文 P34b。保留原命令。
 
 [Full board comparison, active stop and evidence limits / 实板对照、停止记录和证据边界](observer-board.md)
 
 The first two-sample alias check gave 14.47 Hz over one short interval. A twelve-sample follow-up ended at 30.01 fps and 15.01 Hz. The throughput gates apply to the comparison windows, not single refreshes.
 
 别名首次两条数据只覆盖一个短间隔，显示 14.47 Hz。随后连续十二条末窗为 30.01 fps、15.01 Hz。吞吐判据用于整段对照，单次刷新会有量化波动。
+
+## P34b · Guarded timing / 主动计时保护
+
+[Idle validation, failure reconstruction and measured overhead / 空闲验收、误停复现与扰动量化](active-validation.md)
+
+The corrected resolver accepts a direct scanner child while retaining the unique worker and image checks. Two isolated 11 s requests completed with 314 matched calls and no reported loss. Manual timing has a cost. The helper used 8.59% of a core in matched intervals. Default collection stays passive. The installed P28 and SSH fallback were left in place.
+
+新逻辑允许监管进程的直接巡检子进程同时存在，仍校验唯一推理进程和可执行文件。两次 11 秒隔离计时均完成，共配对 314 次，无上报追踪丢失。匹配窗口内助手占单核 8.59%，只按需启用。默认保持被动采集，正式 P28 与 SSH 排障命令均未替换。
