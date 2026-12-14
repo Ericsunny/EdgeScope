@@ -71,6 +71,7 @@ struct Options {
     bool pipe = false;
     bool fd_detail = false;
     bool task_detail = false;
+    bool pss = false;
     bool compact = false;
     bool camera = false;
     bool bsp = false;

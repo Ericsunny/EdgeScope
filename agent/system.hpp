@@ -1,5 +1,6 @@
 #pragma once
 #include "resources.hpp"
+#include "rollup.hpp"
 #include <map>
 
 namespace edge {
@@ -20,6 +21,7 @@ class System {
     DeviceDirectory thermal_nodes,block;
     Counters previous, current;
     Resources resources;
+    Rollups rollups;
     int64_t last_ms = -1;
     double dt = 0;
     long hz, page_kib;

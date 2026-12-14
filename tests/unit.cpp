@@ -63,6 +63,36 @@ static void bsp_checks() {
     assert(bsp({f.root}).find("\"truncated\":true")!=string::npos);
 }
 
+static void rollup_test() {
+    Fixture f;
+    f.put("/proc/77/stat",sample_stat(77,300,456));
+    f.put("/proc/77/smaps","Pss: 1000 kB\n");
+    Options o;
+    set_target(o,"pid","77");
+    o.count=1;
+    assert(System(o,{f.root}).collect(0).find("\"rollup\"")==string::npos);
+    o.pss=true;
+    assert(System(o,{f.root}).collect(0).find("\"pss_kib\":null")!=string::npos);
+    f.put("/proc/77/smaps_rollup","Pss: 0 kB\nPss_Anon: 555 kB\nPrivate_Clean: 3 kB\nPrivate_Dirty: 7 kB\n");
+    auto a=System(o,{f.root}).collect(0);
+    assert(a.find("\"pss_kib\":0,\"private_kib\":10")!=string::npos);
+    o.count=0;
+    System live(o,{f.root});
+    assert(live.collect(0).find("\"status\":\"pending\"")!=string::npos);
+    bool seen=false;
+    for (int i=1;i<=200 && !seen;++i) {
+        usleep(5000);
+        seen=live.collect(i).find("\"pss_kib\":0")!=string::npos;
+    }
+    assert(seen);
+    f.put("/proc/77/smaps_rollup","Pss: -1 kB\n");
+    assert(live.collect(29999).find("\"pss_kib\":0")!=string::npos);
+    f.put("/proc/77/stat",sample_stat(77,301,500));
+    assert(live.collect(30000).find("\"status\":\"pending\"")!=string::npos);
+    assert(read_rollup({f.root},"/proc/77",0).find("\"pss_kib\":null")!=string::npos);
+    std::cout<<"PASS one-shot and deferred PSS, missing rollup, cache and lifetime\n";
+}
+
 static void activity_test() {
     Fixture f;
     f.put("/proc/77/stat",sample_stat(77,300,456));
@@ -471,6 +501,7 @@ int main() {
     assert(!pmu.usable());
     pmu.running=201;
     assert(!pmu.usable());
+    rollup_test();
     activity_test();
     buffers_test();
     resources_test();

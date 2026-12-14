@@ -50,3 +50,13 @@ Linux 虚拟机在 500 ms 区间内写入并同步 16384 字节，两项写速�
 The first P24 build passed GCC 9 but failed the hosted compiler's maybe-uninitialized check. Emit null on missing keys directly. Keep updating baselines on long intervals without resetting a local optional. Warnings remain fatal.
 
 P24 首轮通过 GCC 9，在托管编译器上触发可能未初始化的警告。缺失字段直接输出 null，长间隔仍更新基线，移除局部可选值的重置操作，保留严格警告检查。
+
+## P25 · PSS
+
+`edgescope --pid 123 --pss --count 1` takes a synchronous one-shot reading. In a stream, use `--pss` or `"pss": true` with a target. One background batch reads up to 32 smaps_rollup files at most once every 30 seconds, without queuing more work. No worker and no rollup access by default. The first sample is pending. `process.rollup.sample_ms` records batch start and the panel shows its age. The worker checks start ticks before returning. Shutdown joins any in-flight read. Unsupported kernels never fall back to full smaps.
+
+单次命令同步读取。连续采样在目标配置中按需启用，默认不创建线程、不读取汇总。至多一个后台批次，每 30 秒最多读 32 个进程的 smaps_rollup，不积压下一批。首拍等待，面板按批次开始时间显示年龄。返回前核对启动时钟，退出时等待在途读取结束。内核不支持时不回退到完整 smaps。
+
+PSS apportions resident shared pages. Private is Private_Clean + Private_Dirty. Neither measures physical DMA allocation. Linux VM one-shot 150 KiB PSS, 128 KiB private matched direct reads. On #68 three pending records resolved by the next 1 Hz tick to 726 / 96,191 / 19,846 KiB PSS. Adjacent independent reads differed by at most 10 KiB. Live readings are not simultaneous.
+
+PSS 按共享比例分摊驻留页，私有值合计干净页与脏页，两者都不代表 DMA 物理分配量。虚拟机单次 PSS 150 KiB、私有 128 KiB 与直接读取一致。实板三个进程首拍等待，次拍为 726 / 96191 / 19846 KiB，与前后独立读数相差最多 10 KiB，现场并非同一时刻采样。

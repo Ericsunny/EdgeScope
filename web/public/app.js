@@ -220,7 +220,7 @@ function table(id,titles,items,msg=T('没有可用数据')) {
     })
   })
 }
-function displayTasks(l,compact) {
+function displayTasks(l,compact,mono) {
   const t=l?.target
   const reason=!t?T('等待设备连接'):t.status==='disabled'?T('未选择进程。可在本机设备配置中设置 target。'):
     T('目标不存在或当前用户无权读取')
@@ -261,6 +261,15 @@ function displayTasks(l,compact) {
       io.status==='partial'?T('采样不完整'):T('不可用')],
     ['read_bytes',speed(io.read_Bps)],['write_bytes',speed(io.write_Bps)],
     ['rchar',speed(io.rchar_Bps)],['wchar',speed(io.wchar_Bps)]
+  ])
+  const roll=proc?.process.rollup
+  $('rollupPanel').hidden=!roll
+  if(roll) facts('rollup',[
+    [T('所选进程'),proc.process.name],['RSS',mib(proc.process.rss_kib)],
+    ['PSS',roll.status==='pending'?T('等待读取'):roll.status==='denied'?T('权限不足'):
+      roll.status==='ok'?mib(roll.pss_kib):T('不可用')],
+    [T('私有页合计'),mib(roll.private_kib)],
+    [T('汇总采样距今'),finite(roll.sample_ms)?format((mono-roll.sample_ms)/1000,1,' s'):'—']
   ])
   put('parent',proc?proc.process.name+' · PID '+proc.process.pid:'—')
   const switches=io?[T('主动切换/s'),T('非主动切换/s')]:[]
@@ -487,7 +496,7 @@ function render() {
   $('pause').disabled=!live && !frozen
   $('export').disabled=!data.rows.length
   renderTiming()
-  if(section==='tasks') displayTasks(l,false)
+  if(section==='tasks') displayTasks(l,false,s?.mono_ms)
   else if(section==='hardware') hardware(l,r)
   else overview(l,r,s?latest:null)
 }

@@ -40,6 +40,47 @@ bool task_stat(const string& line, Task& result) {
     return true;
 }
 
+Rollups::Rows Rollups::sample(const Files& files,const std::vector<Key>& targets,int64_t now) {
+    Rows batch;
+    for (const auto& key:targets) {
+        auto path="/proc/"+std::to_string(key.first);
+        auto value=read_rollup(files,path,now);
+        Task check;
+        if (task_stat(files.read(path+"/stat"),check) && check.start==key.second)
+            batch.emplace(key,std::move(value));
+    }
+    return batch;
+}
+
+void Rollups::begin(int64_t now,int interval) {
+    targets.clear();
+    if (worker.valid() && worker.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+        try { rows=worker.get(); }
+        catch (const std::exception&) { failed=true; }
+    }
+    if (now<last || now-last>30000+interval) rows.clear();
+    due=!worker.valid() && (last<0 || now<last || now-last>=30000);
+}
+
+string Rollups::get(const Files& files,int pid,uint64_t start,int64_t now,bool once) {
+    auto path="/proc/"+std::to_string(pid);
+    if (once) return read_rollup(files,path,now);
+    Key key{pid,start};
+    if (due && targets.size()<32) targets.push_back(key);
+    auto it=rows.find(key);
+    if (it!=rows.end()) return it->second;
+    return failed?R"({"status":"unavailable"})":R"({"status":"pending"})";
+}
+
+void Rollups::launch(const Files& files,int64_t now) {
+    if (!due || targets.empty()) return;
+    last=now;
+    rows.clear();
+    failed=false;
+    try { worker=std::async(std::launch::async,sample,files,std::move(targets),now); }
+    catch (const std::system_error&) { failed=true; }
+}
+
 System::System(Options options, Files source)
     : opt(std::move(options)), files(std::move(source)),
       hz(sysconf(_SC_CLK_TCK)), page_kib(sysconf(_SC_PAGESIZE)/1024) {}
@@ -232,6 +273,7 @@ string System::describe(const Task& p, const string& path, bool thread) {
         obj.add("thread_count",p.threads>0?std::to_string(p.threads):"null");
         obj.add("fd",resources.get(p.id,p.start));
         if (opt.task_detail) obj.add("io",activity(path,key,false));
+        if (opt.pss) obj.add("rollup",rollups.get(files,p.id,p.start,last_ms,opt.count==1));
     }
     return obj.str();
 }
@@ -266,6 +308,7 @@ string System::processes() {
         }
     }
     resources.begin(last_ms,opt.fd_detail);
+    if (opt.pss) rollups.begin(last_ms,opt.interval);
     bool covered=true;
     unsigned count = 0, threads = 0;
     for (auto& pid : candidates) {
@@ -310,6 +353,7 @@ string System::processes() {
     }
     result.add("status",quote(type.empty() ? "disabled" : count ? "ok" : "not_found_or_denied"));
     result.add("truncated",truncated ? "true" : "false");
+    if (opt.pss) rollups.launch(files,last_ms);
     result.add("items",tasks.str());
     if (opt.fd_detail) {
         bool valid=count && covered && !truncated && count==resources.rows.size();

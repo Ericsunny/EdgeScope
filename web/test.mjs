@@ -33,6 +33,14 @@ test('taskDetail is a targeted opt-in',()=>{
   assert.throws(()=>run({taskDetail:true,target:undefined}),/taskDetail/)
 })
 
+test('pss is a targeted opt-in',()=>{
+  const run=o=>profiles({devices:[{...device,target:{pid:2},...o}]}).get('test').run.at(-1)
+  assert.doesNotMatch(run({}),/--pss/)
+  assert.match(run({pss:true}),/--pss/)
+  assert.throws(()=>run({pss:1}),/pss/)
+  assert.throws(()=>run({pss:true,target:undefined}),/pss/)
+})
+
 test('GPU utilisation is a per-profile opt-in',()=>{
   const opts={id:'board',label:'Board',local:true,binary:'/bin/edgescope'}
   const run=o=>profiles({devices:[{...opts,...o}]}).get('board').run

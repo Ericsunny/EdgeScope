@@ -27,6 +27,7 @@ void usage() {
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
               << "  --fd-detail               classify target FDs and group DMA buffers\n"
               << "  --task-detail             sample thread switches and process I/O\n"
+              << "  --pss                     sample target smaps_rollup every 30 s\n"
               << "  --compact                 send host metadata once per gateway stream\n"
               << "  --pipe                    exit when stdin closes\n"
               << "  --pid PID | --tid TID | --name COMM | --unit NAME.service\n";
@@ -43,6 +44,7 @@ Options parse(int argc, char** argv) {
         if (arg == "--pipe") { opt.pipe = true; continue; }
         if (arg == "--fd-detail") { opt.fd_detail=true; continue; }
         if (arg == "--task-detail") { opt.task_detail=true; continue; }
+        if (arg == "--pss") { opt.pss=true; continue; }
         if (arg == "--compact") { opt.compact=true; continue; }
         if (++i == argc) throw std::invalid_argument("missing option value");
         string value = argv[i];
@@ -54,6 +56,7 @@ Options parse(int argc, char** argv) {
     }
     if (opt.fd_detail && opt.selector.empty()) throw std::invalid_argument("--fd-detail requires a target");
     if (opt.task_detail && opt.selector.empty()) throw std::invalid_argument("--task-detail requires a target");
+    if (opt.pss && opt.selector.empty()) throw std::invalid_argument("--pss requires a target");
     if (opt.compact && !opt.pipe) throw std::invalid_argument("--compact requires --pipe");
     if (opt.camera_detail && !opt.camera)
         throw std::invalid_argument("--camera-detail requires --camera");

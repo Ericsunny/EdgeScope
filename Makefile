@@ -2,7 +2,7 @@ CXX ?= c++
 BUILD ?= build
 CPPFLAGS += -Iagent
 CXXFLAGS ?= -O2
-FLAGS = -std=c++17 -Wall -Wextra -Wpedantic
+FLAGS = -std=c++17 -Wall -Wextra -Wpedantic -pthread
 HEADERS = $(wildcard agent/*.hpp) trace/pmu.hpp
 CORE = $(filter-out agent/main.cpp,$(wildcard agent/*.cpp))
 
