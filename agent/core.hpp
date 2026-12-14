@@ -69,6 +69,7 @@ struct Options {
     int interval = 1000;
     int count = 0;
     bool pipe = false;
+    bool watch=false, chinese=false, replay=false;
     bool fd_detail = false;
     bool task_detail = false;
     bool pss = false;

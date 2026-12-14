@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "view.hpp"
 #include "bsp.hpp"
 #include "../timing/worker.hpp"
 #include "diagnostics.hpp"
@@ -61,6 +62,26 @@ static void bsp_checks() {
     assert(bsp({f.root}).find("\"camera_irqs\":null")!=string::npos);
     for (int i=6;i<=70;++i) f.put(path+std::to_string(i)+"-001a/name","a");
     assert(bsp({f.root}).find("\"truncated\":true")!=string::npos);
+}
+
+static void view_test() {
+    CameraWindow c;
+    auto rate=[&](int n,int id=1) {
+        auto ns=std::to_string(1000000000LL*n);
+        auto v="{\"now_ns\":"+ns+",\"instance\":"+std::to_string(id)+
+            ",\"frame\":{\"serial\":"+std::to_string(n)+",\"sent_ns\":"+ns+
+            ",\"complete_ns\":"+ns+",\"phase\":2,\"accepted\":"+std::to_string(n*15)+
+            ",\"completed\":"+std::to_string(n*30)+"}}";
+        return c.rates({v});
+    };
+    assert(rate(1)=="FPS -   Hz -" && rate(2)=="FPS 30.00   Hz 15.00");
+    assert(rate(3,2)=="FPS -   Hz -" && rate(7,2)=="FPS -   Hz -");
+    View v{R"({"nested":[{"key":"a\",b"}],"key":0,"missing":null})"};
+    assert(v["key"].value()==0 && !v["missing"].present() && !v["absent"].present());
+    assert(v["nested"].items()[0]["key"].text()=="a\\\",b");
+    View unsafe{"\"evil\033[2J\""};
+    assert(unsafe.text()=="evil?[2J");
+    std::cout<<"PASS terminal views, escaped keys, missing values and rate epochs\n";
 }
 
 static void rollup_test() {
@@ -501,6 +522,7 @@ int main() {
     assert(!pmu.usable());
     pmu.running=201;
     assert(!pmu.usable());
+    view_test();
     rollup_test();
     activity_test();
     buffers_test();

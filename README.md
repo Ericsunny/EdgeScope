@@ -12,6 +12,8 @@ EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector
 
 [P23–P28 · Process resources, DMA-BUF, growth hints and board overhead](docs/resources.md)
 
+[P29 · Standalone SSH terminal and NDJSON replay](docs/terminal.md)
+
 GPU clock reporting stays enabled. GPU utilisation is optional because some drivers block for about 100 ms per read. Use `--gpu-busy` or set `"gpuBusy": true` in the gateway profile with a P0 or newer agent. Missing utilisation is reported as null.
 
 P1 collects recorder descriptor details on demand. Use `--camera-detail` with native camera sampling to include idle detail. P2 refreshes device names every five seconds and supports opt-in `"compact": true` for a matching gateway and agent. See the [sampling guide](docs/guide.md#discovery-and-compact-streams--设备发现和紧凑传输).

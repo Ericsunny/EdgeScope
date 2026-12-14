@@ -1,0 +1,30 @@
+# One collector, two views / 统一采集与双端显示
+
+P29–P34 · Acceptance plan / 分阶段判据
+
+| Stage / 阶段 | Gate before publishing / 推送前验收 |
+| --- | --- |
+| P29 | Readable English and Chinese watch, no gateway dependency, stable terminal rows, plain redirected output and matched camera rates / 双语终端独立运行，固定行刷新，重定向纯文本，和网页对照帧率与检测 |
+| P30 | No basic per-thread or link walks or automatic detail on pressure. Target ≤0.5% of one core and ≤5 MiB HWM at 1 Hz / 基础模式不遍历线程、不解析链接、压力下不自动升级，实板单核目标 ≤0.5%，高水位 ≤5 MiB |
+| P31 | Select modules explicitly on CLI and web. Verify expiry, no unrequested reads and bounded timing / 两端可选，核对超时、未选项零额外读取、主动计时限时 |
+| P32 | Check observer cost independently and compare matched workloads. Flag invalid windows and gaps / 独立核对自报，比较同负载业务变化，缺测或负载改变时拒绝归因 |
+| P33 | Two terminals and two viewers share identical work. Protect against slow readers, close cleanly / 两个终端与两个页面共用相同采样，慢读者隔离，末位退出无残留 |
+| P34 | Verify legacy commands, logs, RTSP and accelerator timing coverage. Keep legacy fallback for uncovered paths / 核对原命令、日志、RTSP 与加速器计时，未覆盖的路径保留旧版回退 |
+
+Use independent temporary binaries. Require the same service, ready pre-roll, at least 29.5 completed frames/s and 14.5 accepted results/s over comparison windows, no new frame gaps, stale results, encoding or return failures. No live traffic injection or service restart.
+
+仅使用独立临时程序。对照期间保持同一服务、预录就绪，完成帧率至少 29.5 fps，检测接受率至少 14.5 Hz。不得新增丢帧、超龄、编码和归还失败。不向现役服务注入负载，不重启业务。
+
+## P29 · Terminal / 终端
+
+Use `edgescope watch --unit example.service --camera` on a device or over `ssh -t`. Add `--lang zh` for Chinese, `--count 1` for a snapshot, or omit the camera and target on generic Linux. Ctrl+C exits. Redirected watch output is plain text. Existing non-watch commands still emit one JSON object per line. For a compactly encoded standalone recording use `edgescope watch --replay < samples.ndjson` (1 MiB maximum per line). Use the normal, self-contained stream rather than gateway host references. Only consume trusted local recordings.
+
+在设备或带终端的 SSH 上使用上述命令。中文加 `--lang zh`，单次查看加 `--count 1`。普通 Linux 可省略相机及目标参数。Ctrl+C 退出。终端只重绘变化行，重定向输出纯文本。原有非 watch 入口继续输出 JSON。回放使用本工具生成且来源可信的独立 NDJSON，每行上限 1 MiB，不使用网关专用主机引用。
+
+The terminal consumes the serialized snapshot without a second process walk. Completion and accepted rates use up to 5.5 seconds of producer timestamps, restarting on identity changes, non-increasing serials, counter regressions and gaps over three seconds. A dash indicates missing data or initial warm-up.
+
+终端直接读取序列化快照，不二次遍历进程。完成率和接受率采用最多 5.5 秒的生产端时间窗。实例变化、序号不递增、计数回退或间隔超过 3 秒时重建基线。短横线表示缺测或尚在建立基线。
+
+**Verified / 已验收** · Linux GCC 9.4, ARM64 GCC 9.3, RK3568 Linux 4.19.232. A strict-build warning in the optional accessor was fixed before rerunning. Native tests, pseudo-terminal and bilingual redirected output passed. The gateway and replay agreed on five live samples ending at 29.99 fps, 14.99 Hz and 58.45 ms last age.
+
+已修正初次严格编译的可选值警告并复测。原生测试、伪终端与双语重定向通过。五条实板样本在网页算法和终端回放中一致，末窗 29.99 fps、14.99 Hz，末次年龄 58.45 ms。

@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "view.hpp"
 #include "bsp.hpp"
 #include "camera.hpp"
 #include "system.hpp"
@@ -19,6 +20,8 @@ void stop(int) { stopping = 1; }
 
 void usage() {
     std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
+              << "  watch [--lang en|zh]      live terminal or plain text\n"
+              << "  watch --replay            render recorded EdgeScope NDJSON from stdin\n"
               << "  --interval-ms 250..60000  default 1000\n"
               << "  --count N                 exit after N samples\n"
               << "  --camera                  read local v4/v3/v2 via --unit or supervisor --pid\n"
@@ -37,6 +40,8 @@ Options parse(int argc, char** argv) {
     Options opt;
     for (int i = 1; i < argc; ++i) {
         string arg = argv[i];
+        if (arg=="watch" && i==1) { opt.watch=true; continue; }
+        if (arg=="--replay") { opt.replay=true; continue; }
         if (arg == "--camera") { opt.camera=true; continue; }
         if (arg == "--camera-detail") { opt.camera_detail=true; continue; }
         if (arg == "--bsp") { opt.bsp=true; continue; }
@@ -48,12 +53,15 @@ Options parse(int argc, char** argv) {
         if (arg == "--compact") { opt.compact=true; continue; }
         if (++i == argc) throw std::invalid_argument("missing option value");
         string value = argv[i];
-        if (arg == "--count") opt.count = parse_int(value, 1, 10000000);
+        if (arg=="--lang" && opt.watch && (value=="en" || value=="zh")) opt.chinese=value=="zh";
+        else if (arg == "--count") opt.count = parse_int(value, 1, 10000000);
         else if (arg == "--interval-ms") opt.interval = parse_int(value, 250, 60000);
         else if (arg == "--pid" || arg == "--tid" || arg == "--name" || arg == "--unit")
             set_target(opt, arg.substr(2), value);
         else throw std::invalid_argument("unknown option");
     }
+    if ((opt.watch && opt.pipe) || (opt.replay && !opt.watch))
+        throw std::invalid_argument("watch and --pipe are separate outputs; replay requires watch");
     if (opt.fd_detail && opt.selector.empty()) throw std::invalid_argument("--fd-detail requires a target");
     if (opt.task_detail && opt.selector.empty()) throw std::invalid_argument("--task-detail requires a target");
     if (opt.pss && opt.selector.empty()) throw std::invalid_argument("--pss requires a target");
@@ -78,6 +86,21 @@ bool wait_until_tick(steady_clock::time_point deadline, bool check_pipe) {
 }
 
 int run(const Options& opt) {
+    Panel panel;
+    panel.zh=opt.chinese;
+    Screen screen;
+    if (opt.replay) {
+        std::vector<char> line(1024*1024+1);
+        int count=0;
+        while (!stopping && std::cin.getline(line.data(),line.size())) {
+            View s{line.data()};
+            if (s["schema"].text()!="edgescope/1") throw std::invalid_argument("expected EdgeScope NDJSON");
+            screen.draw(panel.lines(s));
+            if (opt.count && ++count>=opt.count) break;
+        }
+        if (std::cin.fail() && !std::cin.eof()) throw std::invalid_argument("record exceeds 1 MiB");
+        return 0;
+    }
     utsname info{};
     if (uname(&info)) throw std::runtime_error("uname failed");
     Object host;
@@ -102,7 +125,9 @@ int run(const Options& opt) {
         sample.add("rockchip", chip.collect(ms,opt.gpu_busy));
         if (opt.bsp) sample.add("bsp",bsp({}));
         if (opt.camera) sample.add("camera",camera::collect(opt,demand));
-        std::cout << sample.str() << '\n' << std::flush;
+        sample.text+='}';
+        if (opt.watch) screen.draw(panel.lines({sample.text}));
+        else std::cout << sample.text << '\n' << std::flush;
         if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
         deadline += milliseconds(opt.interval);
         if (deadline <= steady_clock::now()) deadline = steady_clock::now() + milliseconds(opt.interval);
