@@ -48,3 +48,17 @@ The terminal consumes the serialized snapshot without a second process walk. Com
 **Verified / 已验收** · Three calls on three targets produced nine I/O reads without task or link traversal. FD-only had 69 link reads, zero task, PSS or process I/O reads. A 4 s combined lease produced four detail samples then three basic samples. An isolated gateway and headless Chromium selected I/O and stopped it on the board. Both languages, allowlists, duplicate rejection, duration bounds, disconnect cleanup and return to basic passed. Physical attachment is reserved for P34.
 
 三个进程三次采集共九次读 I/O，无线程或链接遍历。只开 FD 读链接 69 次，无线程、PSS 或进程 I/O 读取。组合选四秒后连续三条常规。独立网关与 Chromium 实板勾选、停止 I/O 通过。双语、白名单、重复项拒绝、时长边界和断连回落通过。真实挂载留到 P34。
+
+## P32 · Measuring the observer / 观测自身开销
+
+The collector reports its own one-core CPU from process CPU time, 5 s resident/peak samples, interval, missed deadlines, previous NDJSON size and Linux, chip, optional BSP and camera wall times. These grouped timings include waiting. SSH, browser, separate helpers and work induced in the observed task are outside this CPU figure. For an external check use `--no-self`.
+
+采集器用进程 CPU 时钟计算单核占比，每 5 秒取驻留和峰值，报告间隔、超期、前条 NDJSON 字节数及 Linux、芯片、可选 BSP 和相机分组墙钟耗时。墙钟包含等待，采集器 CPU 不含 SSH、浏览器、独立助手或被测业务承担的代价。用 `--no-self` 做开关对照。
+
+The gateway compares up to ten basic samples, the selected interval and up to ten recovery samples, with at least three points per rate and five for completed recovery. First-interval rates are excluded. Changed process or camera identity, workload, faults, temperature ≥75 °C or drift >5 °C, missing health or producer gaps >1.8 s invalidate the comparison. Age is the mean of latest accepted results at sample time. Missing thread rates stay blank. Combined requests measure a combination, without causal attribution.
+
+网页比较最多十条前窗、选中期间和最多十条恢复样本。每段至少三条，恢复至少五条，区间速率剔除首条。进程或相机身份变化、负载变化、故障、温度达到 75°C 或偏移超过 5°C、健康缺测或生产者间隔超过 1.8 秒均拒绝比较。年龄只取每次采样时最新有效结果的均值。未开启线程观测时保持缺测。组合值不分摊到单个模块。
+
+**Verified / 已验收** · Off/on/on/off, two 12 s windows each. External CPU 0.375% vs 0.416%, only one tick apart. Self-reported 0.353% and 0.378%, each within 0.064 percentage point of its external window. Peak 3220 KiB with accounting. No missed deadlines. Manual I/O-only selection in Chromium initially revealed an empty rate column from including the first sample. After correction, 5/5/6 samples gave 29.997/29.984/29.993 fps, 53.74/53.40/53.96 ms age and 0.294/0.341/0.385% CPU.
+
+关闭、开启、开启、关闭各取中间 12 秒。外部 0.375% 和 0.416%，仅差一个计时刻度。自报两轮为 0.353% 和 0.378%，与外测各差不到 0.064 个百分点，峰值 3220 KiB，无超期。浏览器单开 I/O 首轮暴露首条无基线导致整列为空，修复后上述三窗分别为 5、5、6 条。短窗差异不代表稳定增益。

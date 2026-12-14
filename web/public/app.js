@@ -530,6 +530,26 @@ function growthNotice(hints) {
   put('growth',T('资源持续增长，请核对业务负载与释放情况。')+' '+lines.join(' | '))
 }
 
+function observer(s,impact){
+  const o=s?.observer
+  $('observer').hidden=!o
+  if(!o) return
+  const us=o.wall_us??{}
+  put('directCost','PID '+o.pid+' · CPU '+format(o.cpu_pct,3,'%')+' · RSS '+format(o.rss_kib/1024,2,' MiB')+
+    ' · HWM '+format(o.hwm_kib/1024,2,' MiB')+' · '+format(o.interval_ms,0,' ms')+
+    ' · '+T('超期次数')+' '+o.overruns+' · '+format(o.previous_bytes,0,' B'))
+  put('stageCost','Linux / SoC / BSP / Camera (µs)   '+['linux','chip','bsp','camera'].map(k=>format(us[k],0)).join(' / '))
+  const note={invalid:'负载变化或缺测，不能比较',pending:'建立对照中',during:'采集中',recovering:'恢复观察中',complete:'窗口结束'}
+  put('compareNote',impact?impact.selection+' · '+T(note[impact.state]):T('开启详情后对照业务变化'))
+  const holder=$('impact')
+  holder.replaceChildren()
+  if(!impact?.delta) return
+  const fields=['fps','hz','age','cpu','wait','vol','inv']
+  const rows=[['before','开启前'],['during','观测中'],['after','恢复后'],['delta','观测中减开启前']]
+  table('impact',[T('窗口'),'n','fps','Hz',T('结果年龄')+' ms','CPU %','Wait ms/s','VCS/s','IVCS/s'],
+    rows.filter(([k])=>impact[k]).map(([k,label])=>[T(label),impact[k].n??'—',
+      ...fields.map(f=>format(impact[k][f],3))]))
+}
 function render() {
   const data=view(), s=data.sample, l=s?.linux, r=s?.rockchip
   const latest=data.rows.at(-1)
@@ -552,6 +572,7 @@ function render() {
   $('pause').disabled=!live && !frozen
   $('export').disabled=!data.rows.length
   renderTiming()
+  observer(s,latest?.impact)
   if(section==='tasks') displayTasks(l,false,s?.mono_ms)
   else if(section==='hardware') hardware(l,r)
   else overview(l,r,s?latest:null)

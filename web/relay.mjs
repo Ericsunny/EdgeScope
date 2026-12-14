@@ -1,3 +1,4 @@
+import {Impact} from './impact.mjs'
 import {Camera} from './camera.mjs'
 import {Growth} from './growth.mjs'
 import { spawn } from 'node:child_process'
@@ -210,6 +211,7 @@ export function timingSafe(c){
 export class Relay {
   constructor(profile, open=launch, times={}) {
     this.profile = profile
+    this.impact=new Impact()
     this.growth=new Growth()
     this.open = open
     this.times = {idle:2000, retry:1500, first:10000, stale:5000, ...times}
@@ -372,6 +374,8 @@ export class Relay {
     if(hints.length) target.growth=hints
     if (this.camera) {
       if(this.profile.native){
+        const comparison=this.impact.step(packet,this.probe?'timing':packet.modules)
+        if(comparison) p.impact=comparison
         this.camera.read(JSON.stringify(packet.camera??{unavailable:true}),p.at)
         delete packet.camera
       }

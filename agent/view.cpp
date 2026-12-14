@@ -27,6 +27,14 @@ Lines Panel::lines(View s) {
                 f["return_failures"].text());
         }
     } else camera.points.clear();
+    auto o=s["observer"];
+    if (o.present()) {
+        auto wall=o["wall_us"];
+        out.push_back(string(zh?"采集器 ":"Collector ")+o["pid"].text()+"   CPU "+fmt(o["cpu_pct"].value(),3)+
+            "%   RSS "+fmt(o["rss_kib"].value()/1024,1)+" MiB   "+(zh?"超期 ":"Overruns ")+o["overruns"].text());
+        if (s["detail_left"].value()>0) out.push_back("   Linux/SoC/Cam us "+wall["linux"].text()+"/"+
+            wall["chip"].text()+"/"+wall["camera"].text()+"   "+o["previous_bytes"].text()+" B");
+    }
     if (s["shed"].text()=="true") out.push_back(zh?"已因业务异常回落":"Health guard stopped detail");
     if (s["detail_left"].value()>0)
         out.push_back((zh?"详细 ":"Detail ")+s["modules"].text()+"   "+s["detail_left"].text()+" s");

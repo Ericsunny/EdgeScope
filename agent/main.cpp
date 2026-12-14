@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "modules.hpp"
+#include "cost.hpp"
 #include <memory>
 #include "view.hpp"
 #include "bsp.hpp"
@@ -30,6 +31,7 @@ void usage() {
               << "  --camera-detail           inspect recorder descriptors even while idle\n"
               << "  --modules LIST [--duration 1..60]   detail for 30s by default\n"
               << "  --list-modules           supported module names\n"
+              << "  --no-self                 omit observer cost telemetry\n"
               << "  --full                    restore per-core, devices, threads and adaptive camera detail\n"
               << "  --gpu-busy                read potentially blocking GPU utilisation\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
@@ -48,6 +50,7 @@ Options parse(int argc, char** argv) {
         string arg = argv[i];
         if (arg=="watch" && i==1) { opt.watch=true; continue; }
         if (arg=="--replay") { opt.replay=true; continue; }
+        if (arg=="--no-self") { opt.self=false; continue; }
         if (arg == "--full") { opt.basic=false; continue; }
         if (arg == "--camera") { opt.camera=true; continue; }
         if (arg == "--camera-detail") { opt.camera_detail=true; continue; }
@@ -128,6 +131,7 @@ int run(const Options& opt) {
     Rockchip chip;
     camera::DetailDemand demand;
     host.add("platform",chip.platform());
+    Cost cost;
     auto deadline = steady_clock::now();
     for (uint64_t seq = 1; !stopping; ++seq) {
         auto now = steady_clock::now();
@@ -148,9 +152,15 @@ int run(const Options& opt) {
         if (!opt.compact || seq==1) sample.add("host", host.str());
         else sample.add("host_ref","1");
         sample.add("basic",opt.basic?"true":"false");
+        if (opt.self) cost.begin();
         sample.add("linux", system->collect(ms));
+        if (opt.self) cost.stage("linux");
         sample.add("rockchip", chip.collect(ms,current.gpu_busy,opt.basic && !current.devices));
-        if (current.bsp) sample.add("bsp",bsp({}));
+        if (opt.self) cost.stage("chip");
+        if (current.bsp) {
+            sample.add("bsp",bsp({}));
+            if (opt.self) cost.stage("bsp");
+        }
         if (opt.camera) {
             auto row=camera::collect(current,demand);
             if (detail) {
@@ -161,13 +171,19 @@ int run(const Options& opt) {
                     f["encoder_failures"].value()>0 || f["return_failures"].value()>0;
             }
             sample.add("camera",row);
+            if (opt.self) cost.stage("camera");
         }
+        if (opt.self) sample.add("observer",cost.sample(ms));
         sample.text+='}';
+        cost.bytes=sample.text.size()+1;
         if (opt.watch) screen.draw(panel.lines({sample.text}));
         else std::cout << sample.text << '\n' << std::flush;
         if (!std::cout || (opt.count && seq == unsigned(opt.count))) break;
         deadline += milliseconds(opt.interval);
-        if (deadline <= steady_clock::now()) deadline = steady_clock::now() + milliseconds(opt.interval);
+        if (deadline <= steady_clock::now()) {
+            ++cost.missed;
+            deadline = steady_clock::now() + milliseconds(opt.interval);
+        }
         if (!wait_until_tick(deadline, opt.pipe)) break;
     }
     return 0;
