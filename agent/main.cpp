@@ -1,6 +1,7 @@
 #include "core.hpp"
 #include "modules.hpp"
 #include "cost.hpp"
+#include "compat.hpp"
 #include "share.hpp"
 #include <memory>
 #include "view.hpp"
@@ -24,6 +25,8 @@ void stop(int) { stopping = 1; }
 
 void usage() {
     std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
+              << "  camera [--unit NAME.service] [--interval SEC] [--basic] [--journal]\n"
+              << "  camera --legacy | --supervisor PID   passive installed rkcammon fallback\n"
               << "  watch [--lang en|zh]      live terminal or plain text\n"
               << "  watch --replay            render recorded EdgeScope NDJSON from stdin\n"
               << "  --interval-ms 250..60000  default 1000\n"
@@ -206,7 +209,10 @@ int main(int argc, char** argv) {
     std::signal(SIGTERM, stop);
     std::signal(SIGPIPE, SIG_IGN);
     try {
-        auto o=parse(argc,argv);
+        string name=argv[0];
+        const bool alias=name.substr(name.rfind('/')+1)=="rkcammon";
+        auto o=alias?camera_cli(argc,argv,1):argc>1 && !std::strcmp(argv[1],"camera")?
+            camera_cli(argc,argv,2):parse(argc,argv);
         return o.share?subscribe(o,run,stopping):run(o,nullptr);
     }
     catch (const std::exception& error) {

@@ -9,6 +9,11 @@ Lines Panel::lines(View s) {
         m["CmaTotal_kib"].text()+" KiB"};
     for (auto n:chip["npu"].items(1))
         out.push_back("NPU "+n["pct"].text()+"%   RGA "+chip["rga_pct"].text()+"%");
+    for (auto zone:l["thermal"].items(3))
+        out.push_back(zone["name"].text()+" "+zone["celsius"].text()+" C");
+    for (auto path:chip["isp"].items(4))
+        out.push_back(path["name"].text()+"  "+path["fps"].text()+" fps   #"+path["frames"].text()+
+            "   loss "+path["loss"].text());
     if (c.present()) {
         auto rate=camera.rates(c);
         if (!f.present()) out.push_back(zh?"相机状态不可用":"Camera unavailable");
@@ -22,6 +27,11 @@ Lines Panel::lines(View s) {
             out.push_back(string(zh?"丢帧 ":"Gaps ")+f["gaps"].text()+(zh?"   超龄 ":"   Stale ")+
                 f["stale"].text()+(zh?"   预录 ":"   Pre-roll ")+f["preroll_ready"].text()+
                 "   RTSP "+f["clients"].text()+(zh?"   事件 ":"   Event ")+f["event"].text());
+            if (fresh) out.push_back("   src -> ready "+fmt(a["src_to_ready_ns"].value()/1e6)+
+                " ms   ready -> accept "+fmt(a["ready_to_accept_ns"].value()/1e6)+" ms");
+            for (auto peer:c["diagnostics"]["clients"].items(10))
+                out.push_back("   RTSP "+peer["mode"].text()+"  fd "+peer["fd"].text()+"  "+
+                    peer["send_bytes"].text()+" B   lag "+peer["lag_ms"].text()+" ms   skip "+peer["skip"].text());
             out.push_back(string(zh?"队列 ":"Queue ")+f["queue_bytes"].text()+" B   "+
                 (zh?"剩余 ":"Free ")+f["free_mb"].text()+" MiB   "+(zh?"归还失败 ":"Return errors ")+
                 f["return_failures"].text());
@@ -52,6 +62,9 @@ Lines Panel::lines(View s) {
                 out.push_back("   TID "+t["tid"].text()+" "+t["name"].text()+"  CPU "+t["cpu_pct"].text()+
                     "%   "+(zh?"等待 ":"Wait ")+t["runnable_wait_ms_s"].text()+" ms/s   CS/s "+
                     t["switches"]["voluntary_s"].text()+"/"+t["switches"]["involuntary_s"].text());
+            auto types=p["fd"]["types"];
+            if (types.present()) out.push_back("   DMA-BUF "+types["dma"]["objects"].text()+"  "+
+                types["dma"]["bytes"].text()+" B   sockets "+types["socket"].text()+"   pipes "+types["pipe"].text());
             if (p["io"].present()) out.push_back("   R/W B/s "+p["io"]["read_Bps"].text()+"/"+p["io"]["write_Bps"].text());
             if (p["rollup"].present()) out.push_back("   PSS "+p["rollup"]["pss_kib"].text()+" KiB");
         }

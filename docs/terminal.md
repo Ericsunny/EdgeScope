@@ -72,3 +72,23 @@ Opt in on both sides with `edgescope watch --share` and `"share":true`. Same exe
 **Verified / 已验收** · Two SSH watch readers and English and Chinese Chromium pages saw one producer on RK3568. The first terminal exited after five samples. The other took 15 from that same producer throughout web I/O start and stop. No temporary process after close. On the VM, pausing one reader advanced it from sequence 2 to 17 on resume. The other received 4 through 17 consecutively.
 
 实板两个 SSH 终端和两个中英文页面的采集 PID 一致。首个终端五条后退出，网页单开再停止 I/O，第二个终端十五条采集 PID 未变。最后关闭无残留。虚拟机暂停一个读者，恢复时从序号 2 跳到 17，另一个读者连续收到 4 至 17。
+
+## P34a · Passive compatibility / 被动兼容入口
+
+* `edgescope camera --basic --interval 1 --count 3` provides a passive terminal view. The default target is `entrance30.service`, override with `--unit`. The same executable may be invoked as `rkcammon` in an **isolated directory**. This project does not install that alias. For live ISP path sequences and socket queues select `devices,clients` in watch.
+* `edgescope camera --journal --count 10` reads at most 200 lines of this boot for the unit using journalctl. Journal messages can contain sensitive data. The status socket supplies the live rates. Journal cadence and hits per log window differ from the producer rate.
+* `edgescope camera --supervisor PID --count 2` deliberately delegates v2 numeric JSON to a separate installed `/usr/local/bin/rkcammon --basic`. `--legacy` uses that passive panel too. Missing or self-referential binaries fail closed. Existing scripts expecting exact v2 fields still depend on the old executable.
+
+上述入口提供只读相机终端，可指定服务、间隔和次数。可在独立目录用同名软链接验证，安装程序不创建系统别名。双路 ISP 序号和发送队列用 watch 的 devices,clients。日志仅取本次启动的指定服务，最多 200 行，可能含敏感信息。业务速率来自状态套接字，日志命中数与日志年龄是另一种口径。
+
+旧脚本依赖 v2 数字时间戳，supervisor 和 legacy 显式转交独立安装的旧程序并强制只读。旧版缺失或指向自身时拒绝执行。
+
+**P34a verified, P34b withheld / 被动通过，主动暂缓。** The isolated entry and alias read the panel, passive fallback and v2 supervisor stream. Journal lines and the live socket agreed on zero RTSP clients. Two ISP counters advanced with no driver loss. Socket change and backpressure parsing have fixture coverage only in this round. The active candidate collected six timing reports but stopped early. Keep the original command installed.
+
+独立入口和临时别名实测面板、旧版只读回退及 v2 数据。日志与实时状态一致，RTSP 客户端为零。两路 ISP 计数递增，驱动丢帧为零。连接变化及背压解析本轮仅用测试数据验证。主动候选取得六条计时后提前停止，保留原命令。
+
+[Full board comparison, active stop and evidence limits / 实板对照、停止记录和证据边界](observer-board.md)
+
+The first two-sample alias check gave 14.47 Hz over one short interval. A twelve-sample follow-up ended at 30.01 fps and 15.01 Hz. The throughput gates apply to the comparison windows, not single refreshes.
+
+别名首次两条数据只覆盖一个短间隔，显示 14.47 Hz。随后连续十二条末窗为 30.01 fps、15.01 Hz。吞吐判据用于整段对照，单次刷新会有量化波动。
