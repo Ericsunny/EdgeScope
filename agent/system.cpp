@@ -106,7 +106,7 @@ string System::cpu(Object& system) {
             if (row >> n) switches = delta(label,n);
             continue;
         }
-        if (opt.basic && label!="cpu") continue;
+        if (opt.basic && !opt.devices && label!="cpu") continue;
         if (label.compare(0,3,"cpu") || (label.size()>3 && !digits(label.substr(3)))) continue;
         uint64_t user,nice,kernel,idle,wait,irq,soft,steal;
         if (!(row >> user >> nice >> kernel >> idle >> wait >> irq >> soft >> steal)) continue;
@@ -261,7 +261,12 @@ string System::describe(const Task& p, const string& path, bool thread) {
     obj.add("minor_faults_s",number(delta(key+"min",p.faults)));
     obj.add("major_faults_s",number(delta(key+"maj",p.major)));
     if (thread) {
-        if (opt.task_detail) obj.add("switches",activity(path,key,true));
+        if (opt.task_detail || opt.switches) obj.add("switches",activity(path,key,true));
+        if (opt.switches && !opt.threads) {
+            obj.add("running_ms_s","null");
+            obj.add("runnable_wait_ms_s","null");
+            return obj.str();
+        }
         std::istringstream sched(files.read(path+"/schedstat"));
         uint64_t runtime,delay,slices;
         Reading run,wait;
@@ -275,7 +280,7 @@ string System::describe(const Task& p, const string& path, bool thread) {
         obj.add("rss_kib",number(page_kib>0 && p.rss>=0 ? Reading(p.rss*double(page_kib)) : Reading()));
         obj.add("thread_count",p.threads>0?std::to_string(p.threads):"null");
         obj.add("fd",resources.get(p.id,p.start));
-        if (opt.task_detail) obj.add("io",activity(path,key,false));
+        if (opt.task_detail || opt.io) obj.add("io",activity(path,key,false));
         if (opt.pss) obj.add("rollup",rollups.get(files,p.id,p.start,last_ms,opt.count==1));
     }
     return obj.str();
@@ -322,7 +327,7 @@ string System::processes() {
         if (!task_stat(files.read(path+"/stat"),p) || (type=="name" && p.name!=arg)) continue;
         if (count >= 32) { truncated = true; break; }
         auto tids = type == "tid" ? std::vector<string>{arg} :
-            opt.basic && !opt.task_detail ? std::vector<string>{} :
+            opt.basic && !opt.task_detail && !opt.threads && !opt.switches ? std::vector<string>{} :
             files.list(path+"/task",&truncated,256-threads);
         Array children;
         bool found = false;
@@ -333,7 +338,7 @@ string System::processes() {
             Task t;
             if (!task_stat(files.read(sub+"/stat"), t)) continue;
             auto detail=describe(t,sub,true);
-            if (opt.task_detail) {
+            if (opt.task_detail || opt.switches) {
                 Task again;
                 if (!task_stat(files.read(sub+"/stat"),again) || again.start!=t.start) continue;
             }
@@ -379,9 +384,9 @@ string System::collect(int64_t now_ms) {
     }
     system.add("thermal",cached_thermal);
     system.add("thermal_ms",std::to_string(thermal_ms));
-    system.add("disks",opt.basic?"[]":disks());
+    system.add("disks",opt.basic && !opt.devices?"[]":disks());
     if (thermal_nodes.clipped || block.clipped) system.add("topology_truncated","true");
-    system.add("network",opt.basic?"[]":interfaces());
+    system.add("network",opt.basic && !opt.devices?"[]":interfaces());
     system.add("target",processes());
     previous = std::move(current);
     current.clear();

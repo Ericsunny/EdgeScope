@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream'
 import { request } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
-import { profiles, point, Relay } from './relay.mjs'
+import { profiles, point, Relay, modules } from './relay.mjs'
 import { createMonitor, port, createBookmark, bookmarkPort } from './server.mjs'
 
 test('camera details are automatic by default and can be forced on native sources',()=>{
@@ -376,6 +376,54 @@ test('opt-in timing shares one bounded session and never retries an attachment',
     assert.ok(jobs[4].stdin.writableEnded)
     assert.equal(r.startTiming(),false)
   } finally {r.stop()}
+})
+
+test('agent and gateway publish identical module names',()=>{
+  const list=readFileSync('agent/modules.hpp','utf8').match(/available_modules="([^"]+)"/)[1]
+  assert.deepEqual(list.split(','),modules)
+})
+
+test('timed modules are validated, shared, shed and never retried after disconnect',async()=>{
+  const base={...device,modules:['threads','io'],target:{pid:7}}
+  for(const modules of [['bad'],['timing'],['clients'],['gpu','gpu'],[1],['io;true'],[]])
+    assert.throws(()=>make({...base,modules}))
+  assert.throws(()=>make({...base,pss:true}))
+  assert.throws(()=>make({...base,timing:{pid:7,binary:'/test',seconds:61}}))
+  const calls=[],jobs=[]
+  const r=new Relay(make(base).get('test'),cmd=>{
+    calls.push(cmd.at(-1))
+    const job=child()
+    jobs.push(job)
+    return job
+  },{retry:2})
+  const a=client(),b=client()
+  const send=(n,modules='')=>jobs.at(-1).stdout.write(JSON.stringify({...sample(n),modules})+'\n')
+  try{
+    r.join(a)
+    r.join(b)
+    send(1)
+    for(const [names,s] of [[['io'],0],[['io'],61],[['io','io'],3],[['gpu'],5]])
+      assert.equal(r.setDetail(names,s),false)
+    assert.ok(r.setDetail(['threads','io'],5))
+    assert.match(calls.at(-1),/--modules io,threads --duration 5$/)
+    send(1,'io,threads')
+    assert.equal(r.setDetail(['io'],2),false)
+    send(2)
+    assert.equal(r.selection,null)
+    assert.ok(r.setDetail(['io'],10))
+    jobs.at(-1).emit('close')
+    await wait(25)
+    assert.doesNotMatch(calls.at(-1),/modules/)
+    send(1)
+    assert.ok(r.setDetail(['io'],10))
+    assert.ok(r.setDetail([],0))
+    send(1)
+    assert.ok(r.setDetail(['io'],10))
+    a.emit('close')
+    assert.ok(r.selection)
+    b.emit('close')
+    assert.equal(r.input.child,null)
+  } finally { r.stop() }
 })
 
 test('timing requests need an exact origin, opt-in header and configured profile',async()=>{

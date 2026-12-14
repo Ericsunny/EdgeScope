@@ -62,6 +62,12 @@
         <div class="camDetails"><div id="waitRows" class="facts"></div><div id="ioRows" class="facts"></div><div id="memRows" class="facts"></div></div>
         <div id="clients" class="scroll"></div>
       </section>
+      <section class="panel" id="detailPanel" hidden>
+        <div class="row"><h2>按需详情</h2><button type="button" id="detailToggle"></button></div>
+        <div id="detailList"></div>
+        <select id="detailSeconds" aria-label="Duration"><option>10</option><option selected>30</option><option>60</option></select> s
+        <span id="detailNote" aria-live="polite"></span>
+      </section>
       <section class="panel" id="timing" hidden>
         <div class="row"><h2>加速器分段计时</h2><button type="button" id="timeToggle"></button></div>
         <p id="timeStatus" aria-live="polite"></p>

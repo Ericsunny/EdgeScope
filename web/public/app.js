@@ -301,8 +301,47 @@ function hardware(l,r) {
   table('net',[T('网卡'),T('接收'),T('发送')],(l?.network??[]).map(n=>[n.name,speed(n.rx_Bps),speed(n.tx_Bps)]))
 }
 
+let detail=null
+const labels={threads:'线程调度',switches:'切换次数',io:'进程 I/O 速率',fd:'描述符与 DMA-BUF',
+  pss:'PSS',devices:'设备统计',clients:'预览连接与写入',gpu:'GPU busy',bsp:'BSP'}
+function renderDetail(){
+  $('detailPanel').hidden=!detail
+  if(!detail) return
+  const list=$('detailList'),active=detail.active.length>0
+  const signature=JSON.stringify([lang,$('device').value,detail.allowed,detail.active])
+  if(list.dataset.key!==signature){
+    const checked=[...list.querySelectorAll('input:checked')].map(x=>x.value)
+    list.dataset.key=signature
+    list.replaceChildren()
+    for(const name of detail.allowed){
+      const label=element('label'),box=element('input')
+      box.type='checkbox'
+      box.value=name
+      box.disabled=active
+      box.checked=(active?detail.active:checked).includes(name)
+      label.append(box,T(labels[name]))
+      list.append(label)
+    }
+  }
+  $('detailToggle').disabled=!active && (state!=='live' || !!timing?.active)
+  $('detailSeconds').disabled=active
+  put('detailToggle',active?T('立即停止'):T('启动详情'))
+  put('detailNote',active?T('剩余 ')+detail.left+' s':detail.shed?T('业务保护已回落'):
+    T('采集会增加开销，同一设备的所有页面共享选择。'))
+}
+$('detailToggle').onclick=async()=>{
+  const stream=events
+  const names=[...$('detailList').querySelectorAll('input:checked')].map(x=>x.value)
+  if(!names.length && !detail.active.length) return put('detailNote',T('无可用选项'))
+  const action=detail.active.length?'0/off':$('detailSeconds').value+'/'+names.join(',')
+  try{
+    const res=await fetch('/detail/'+$('device').value+'/'+action,{method:'POST',headers:{'X-EdgeScope':'detail'}})
+    if(!res.ok) throw Error('declined')
+  } catch { if(stream===events) put('detailNote',T('操作未获确认，请检查连接')) }
+}
 let timing=null
 function renderTiming(){
+  renderDetail()
   put('policy',timing?T('按需追踪'):T('只读采集'))
   put('policyFoot',timing?T('EdgeScope · 已配置主动计时'):T('EdgeScope · 只读监测'))
   $('timing').hidden=!timing
@@ -314,7 +353,7 @@ function renderTiming(){
   const missingList=blocked && camera?.state==='live' && camera.preroll && camera.recording===false &&
     camera.clients===0 && !Array.isArray(camera.diagnostic?.clients)
   $('timeToggle').disabled=!active && (state!=='live' || blocked)
-  put('timeToggle',active?T('立即停止'):T('采样 60 秒'))
+  put('timeToggle',active?T('立即停止'):T('开启计时')+' '+timing.seconds+' s')
   const note=state!=='live'?T('连接中断'):missingList?T('缺少预览连接列表，请检查 cameraDetail 配置和读取权限'):
     blocked?T('需等预录就绪、无事件写入且无预览连接'):failed?T('计时提前结束，请检查权限、进程与符号'):
     active?(r?T('剩余 ')+r.left+' s':T('等待探针数据')):T('按需启用，可能影响时延')
@@ -562,6 +601,7 @@ $('export').onclick=()=>{
 }
 function connect(){
   events?.close()
+  detail=null
   timing=null
   rows=[]
   sample=frozen=null
@@ -579,7 +619,9 @@ function connect(){
     if(stream===events) fn(JSON.parse(e.data))
   })
   on('timing',data=>{timing=data;renderTiming()})
+  on('detail',data=>{detail=data;renderDetail()})
   on('snapshot',packet=>{
+    detail=packet.detail??null
     timing=packet.timing??null
     rows=packet.history
     state=packet.state

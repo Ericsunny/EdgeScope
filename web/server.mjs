@@ -47,10 +47,17 @@ export function createMonitor(devices, factory=profile=>new Relay(profile)) {
     if (h.host!==host || (h.origin && h.origin!==origin)) return reply(403)
     if (req.method==='POST') {
       const op=/^\/timing\/([A-Za-z0-9._-]+)\/(start|stop)$/.exec(req.url)
-      if (!op) return reply(405)
-      if (h.origin!==origin || h['x-edgescope']!=='timing' ||
+      const detail=/^\/detail\/([A-Za-z0-9._-]+)\/(\d{1,2})\/([a-z,]+)$/.exec(req.url)
+      if (!op && !detail) return reply(405)
+      if (h.origin!==origin || h['x-edgescope']!==(detail?'detail':'timing') ||
           (h['sec-fetch-site'] && h['sec-fetch-site']!=='same-origin') ||
           h['transfer-encoding'] || Number(h['content-length']??0)!==0) return reply(403)
+      if(detail){
+        const r=relays.get(detail[1])
+        if(!r?.profile.allowed) return reply(404)
+        const stop=detail[2]==='0' && detail[3]==='off'
+        return reply(r.setDetail(stop?[]:detail[3].split(','),Number(detail[2]))?204:409)
+      }
       const r=relays.get(op[1])
       if(!r?.profile.timing) return reply(404)
       if(op[2]==='stop') r.stopTiming()

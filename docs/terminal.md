@@ -38,3 +38,13 @@ The terminal consumes the serialized snapshot without a second process walk. Com
 `--unit`, `--pid` and `--name` use the process thread count. Explicit `--tid` still reads that thread. FD and temperature refresh around every five seconds. Empty arrays may mean skipped. For P28 behavior use `--full`.
 
 常规模式取进程真实线程数，指定 TID 时仍读取该线程。FD 和温度约每五秒更新。空数组可能表示跳过采集。用 `--full` 恢复 P28 采集范围。
+
+## P31 · Timed detail / 限时详情
+
+`edgescope watch --pid 123 --modules threads,switches,io --duration 10`. List names with `--list-modules`. On the gateway, enable a subset on a matching device, e.g. `"modules":["threads","switches","io","fd","pss","devices","clients","gpu","bsp"]`. Process modules need a target and clients needs a native camera. Keep legacy persistent detail flags separate. GPU and PSS can be expensive. The default timed request is 30 s, range 1–60. Expiry or a camera health trip removes the selection at the next tick. Rates warm up again. Tabs share one selection. Manual stops and disconnects reset to basic, with no retry in detail. Legacy flags remain persistent. Active timing is independent, requires explicit operator configuration and a separate action, and accepts `timing.seconds` from 1 to 60. Never use an automatic retry for timing.
+
+命令行使用上述命令，网页在设备配置的 modules 中指定可选项子集。进程类需要目标，clients 需要原生相机。GPU 和 PSS 可能增加负载。默认 30 秒，范围 1–60 秒，到期或相机健康保护触发后下一拍撤销，速率重新建立基线。页面共享选择，手动停止或断连回常规，详情不重试。原常开参数仍有效，与限时模块分开。主动计时须独立配置、手动启动，限时 1–60 秒，不自动重试。
+
+**Verified / 已验收** · Three calls on three targets produced nine I/O reads without task or link traversal. FD-only had 69 link reads, zero task, PSS or process I/O reads. A 4 s combined lease produced four detail samples then three basic samples. An isolated gateway and headless Chromium selected I/O and stopped it on the board. Both languages, allowlists, duplicate rejection, duration bounds, disconnect cleanup and return to basic passed. Physical attachment is reserved for P34.
+
+三个进程三次采集共九次读 I/O，无线程或链接遍历。只开 FD 读链接 69 次，无线程、PSS 或进程 I/O 读取。组合选四秒后连续三条常规。独立网关与 Chromium 实板勾选、停止 I/O 通过。双语、白名单、重复项拒绝、时长边界和断连回落通过。真实挂载留到 P34。

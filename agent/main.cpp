@@ -1,4 +1,6 @@
 #include "core.hpp"
+#include "modules.hpp"
+#include <memory>
 #include "view.hpp"
 #include "bsp.hpp"
 #include "camera.hpp"
@@ -26,6 +28,8 @@ void usage() {
               << "  --count N                 exit after N samples\n"
               << "  --camera                  read local v4/v3/v2 via --unit or supervisor --pid\n"
               << "  --camera-detail           inspect recorder descriptors even while idle\n"
+              << "  --modules LIST [--duration 1..60]   detail for 30s by default\n"
+              << "  --list-modules           supported module names\n"
               << "  --full                    restore per-core, devices, threads and adaptive camera detail\n"
               << "  --gpu-busy                read potentially blocking GPU utilisation\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
@@ -57,6 +61,8 @@ Options parse(int argc, char** argv) {
         if (++i == argc) throw std::invalid_argument("missing option value");
         string value = argv[i];
         if (arg=="--lang" && opt.watch && (value=="en" || value=="zh")) opt.chinese=value=="zh";
+        else if (arg=="--modules" && opt.modules.empty() && !value.empty()) opt.modules=value;
+        else if (arg=="--duration" && !opt.duration) opt.duration=parse_int(value,1,60);
         else if (arg == "--count") opt.count = parse_int(value, 1, 10000000);
         else if (arg == "--interval-ms") opt.interval = parse_int(value, 250, 60000);
         else if (arg == "--pid" || arg == "--tid" || arg == "--name" || arg == "--unit")
@@ -73,6 +79,11 @@ Options parse(int argc, char** argv) {
         throw std::invalid_argument("--camera-detail requires --camera");
     if (opt.camera && opt.selector!="pid" && opt.selector!="unit")
         throw std::invalid_argument("--camera requires supervisor --pid or --unit");
+    if (opt.modules.empty() && opt.duration) throw std::invalid_argument("--duration requires --modules");
+    if (!opt.modules.empty() && (!opt.basic || opt.gpu_busy || opt.camera_detail || opt.task_detail ||
+        opt.fd_detail || opt.pss || opt.bsp || opt.replay))
+        throw std::invalid_argument("cannot combine timed modules with persistent detail flags or replay");
+    if (!opt.duration) opt.duration=30;
     return opt;
 }
 
@@ -109,7 +120,11 @@ int run(const Options& opt) {
     Object host;
     host.add("arch", quote(info.machine));
     host.add("kernel", quote(info.release));
-    System system(opt);
+    bool detail=!opt.modules.empty();
+    Options current=detail?detailed(opt):opt;
+    auto system=std::make_unique<System>(current);
+    auto until=steady_clock::now()+seconds(opt.duration);
+    bool shed=false;
     Rockchip chip;
     camera::DetailDemand demand;
     host.add("platform",chip.platform());
@@ -117,7 +132,15 @@ int run(const Options& opt) {
     for (uint64_t seq = 1; !stopping; ++seq) {
         auto now = steady_clock::now();
         auto ms = duration_cast<milliseconds>(now.time_since_epoch()).count();
+        if (detail && (shed || now>=until)) {
+            detail=false;
+            current=opt;
+            system=std::make_unique<System>(current);
+        }
         Object sample;
+        sample.add("modules",quote(detail?opt.modules:""));
+        sample.add("shed",shed?"true":"false");
+        sample.add("detail_left",detail?std::to_string(ceil<seconds>(until-now).count()):"0");
         sample.add("schema", quote("edgescope/1"));
         sample.add("seq", std::to_string(seq));
         sample.add("mono_ms", std::to_string(ms));
@@ -125,10 +148,20 @@ int run(const Options& opt) {
         if (!opt.compact || seq==1) sample.add("host", host.str());
         else sample.add("host_ref","1");
         sample.add("basic",opt.basic?"true":"false");
-        sample.add("linux", system.collect(ms));
-        sample.add("rockchip", chip.collect(ms,opt.gpu_busy,opt.basic));
-        if (opt.bsp) sample.add("bsp",bsp({}));
-        if (opt.camera) sample.add("camera",camera::collect(opt,demand));
+        sample.add("linux", system->collect(ms));
+        sample.add("rockchip", chip.collect(ms,current.gpu_busy,opt.basic && !current.devices));
+        if (current.bsp) sample.add("bsp",bsp({}));
+        if (opt.camera) {
+            auto row=camera::collect(current,demand);
+            if (detail) {
+                View c{row};
+                auto f=c["frame"];
+                shed=f["health"].value()!=1 || f["preroll_ready"].value()!=1 ||
+                    f["throttled"].value()>0 || f["gaps"].value()>0 || f["stale"].value()>0 ||
+                    f["encoder_failures"].value()>0 || f["return_failures"].value()>0;
+            }
+            sample.add("camera",row);
+        }
         sample.text+='}';
         if (opt.watch) screen.draw(panel.lines({sample.text}));
         else std::cout << sample.text << '\n' << std::flush;
@@ -143,6 +176,7 @@ int run(const Options& opt) {
 
 int main(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--help")) { usage(); return 0; }
+    if (argc==2 && !std::strcmp(argv[1],"--list-modules")) { std::cout<<available_modules<<'\n'; return 0; }
     std::signal(SIGINT, stop);
     std::signal(SIGTERM, stop);
     std::signal(SIGPIPE, SIG_IGN);

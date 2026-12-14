@@ -27,6 +27,9 @@ Lines Panel::lines(View s) {
                 f["return_failures"].text());
         }
     } else camera.points.clear();
+    if (s["shed"].text()=="true") out.push_back(zh?"已因业务异常回落":"Health guard stopped detail");
+    if (s["detail_left"].value()>0)
+        out.push_back((zh?"详细 ":"Detail ")+s["modules"].text()+"   "+s["detail_left"].text()+" s");
     auto target=l["target"];
     if (target["status"].text()=="ok") {
         out.push_back(zh?"PID     CPU%   RSS MiB   线程   FD    进程":"PID     CPU%   RSS MiB    THR   FD    Process");
@@ -37,6 +40,12 @@ Lines Panel::lines(View s) {
                 fmt(p["cpu_pct"].value(),1).c_str(),fmt(p["rss_kib"].value()/1024,1).c_str(),
                 p["thread_count"].text().c_str(),p["fd"]["count"].text().c_str(),p["name"].text().c_str());
             out.emplace_back(row);
+            for (auto t:item["threads"].items())
+                out.push_back("   TID "+t["tid"].text()+" "+t["name"].text()+"  CPU "+t["cpu_pct"].text()+
+                    "%   "+(zh?"等待 ":"Wait ")+t["runnable_wait_ms_s"].text()+" ms/s   CS/s "+
+                    t["switches"]["voluntary_s"].text()+"/"+t["switches"]["involuntary_s"].text());
+            if (p["io"].present()) out.push_back("   R/W B/s "+p["io"]["read_Bps"].text()+"/"+p["io"]["write_Bps"].text());
+            if (p["rollup"].present()) out.push_back("   PSS "+p["rollup"]["pss_kib"].text()+" KiB");
         }
     } else if (target["status"].text()!="disabled")
         out.push_back(zh?"目标不可用":"Target unavailable");

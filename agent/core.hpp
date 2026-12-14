@@ -68,6 +68,9 @@ inline int parse_int(string_view value, int low, int high) {
 struct Options {
     int interval = 1000;
     int count = 0;
+    bool devices=false,threads=false,switches=false,io=false;
+    string modules;
+    int duration=0;
     bool basic=false;
     bool pipe = false;
     bool watch=false, chinese=false, replay=false;

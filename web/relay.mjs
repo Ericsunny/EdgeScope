@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { StringDecoder } from 'node:string_decoder'
 
+export const modules=Object.freeze('threads,switches,io,fd,pss,devices,clients,gpu,bsp'.split(','))
 const simple = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/
 const safePath = /^\/[A-Za-z0-9_./-]+$/
 const localAgent = fileURLToPath(new URL('../build/edgescope', import.meta.url))
@@ -74,9 +75,16 @@ export function profiles(config) {
     }
     if (d.labelEn!==undefined && (typeof d.labelEn!=='string' || !d.labelEn.trim() || d.labelEn.length>64))
       throw Error('Invalid English label')
+    const allowed=d.modules
+    if(allowed!==undefined && (!Array.isArray(allowed) || !allowed.length ||
+      new Set(allowed).size!==allowed.length || !allowed.every(n=>modules.includes(n) &&
+        (['devices','gpu','bsp'].includes(n) || (n==='clients'?native:!!d.target))) ||
+      d.fdDetail || d.taskDetail || d.pss || d.cameraDetail || d.gpuBusy))
+      throw Error('Invalid module allowlist or persistent detail conflict')
     let timing, cameraWorker=false
     if(d.timing!==undefined){
-      const {binary:path,pid,worker}=d.timing??{}
+      const {binary:path,pid,worker,seconds=60}=d.timing??{}
+      if(!Number.isInteger(seconds) || seconds<1 || seconds>60) throw Error('Invalid timing seconds')
       cameraWorker=worker==='camera'
       if(worker!==undefined && (!cameraWorker || !native || !d.target?.unit || pid!==undefined))
         throw Error('Camera timing requires the native camera unit without a fixed PID')
@@ -84,10 +92,10 @@ export function profiles(config) {
           (!cameraWorker && (!Number.isInteger(pid) || pid<1 || pid>2147483647)))
         throw Error('Invalid timing binary or worker PID')
       const target=cameraWorker?['--camera-unit',d.target.unit]:['--pid',String(pid)]
-      const cmd=[path,...target,'--seconds','60','--pipe']
+      const cmd=[path,...target,'--seconds',String(seconds),'--pipe']
       timing=local?cmd:[...run.slice(0,-1),['exec','nice','-n','10',...cmd].join(' ')]
     }
-    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing,cameraWorker,compact:d.compact===true})
+    devices.set(d.id, {id:d.id,label:d.label,labelEn:d.labelEn,run,camera,native,timing,cameraWorker,local,allowed,seconds:d.timing?.seconds??60,compact:d.compact===true})
   }
   return devices
 }
@@ -209,6 +217,10 @@ export class Relay {
     this.history = []
     this.state = 'connecting'
     this.input=new Feed(profile.run,open,this.times,(line,session)=>this.sample(line,session),()=>{
+      if(this.selection) {
+        this.clearDetail()
+        this.send('detail',this.detailState())
+      }
       // A reconnect can resolve to a different task lifetime. Clear even the
       // last stopped result and broadcast the reset to existing tabs.
       this.reading=null
@@ -228,12 +240,47 @@ export class Relay {
     }
   }
   get child(){return this.input.child}
+  detailState(){
+    return {allowed:this.profile.allowed,active:this.selection??[],left:this.latest?.detail_left??0,
+      shed:this.latest?.shed===true}
+  }
+  clearDetail(){
+    clearTimeout(this.lease)
+    this.selection=null
+    this.input.command=this.profile.run
+  }
+  setDetail(names,seconds){
+    const p=this.profile
+    if(!p.allowed || !this.clients.size || this.probe) return false
+    if(names.length){
+      if(this.selection || this.state!=='live' || new Set(names).size!==names.length ||
+          !names.every(n=>p.allowed.includes(n)) || !Number.isInteger(seconds) || seconds<1 || seconds>60)
+        return false
+    } else if(!this.selection) return false
+    this.input.stop()
+    this.clearDetail()
+    if(names.length){
+      this.selection=[...names].sort()
+      const flags=['--modules',this.selection.join(','),'--duration',String(seconds)]
+      this.input.command=p.local?[...p.run,...flags]:
+        [...p.run.slice(0,-1),[p.run.at(-1),...flags].join(' ')]
+      // Never renew a lease on reconnect, even on an old or stalled agent.
+      this.lease=setTimeout(()=>this.setDetail([],0),seconds*1000+this.times.first)
+    }
+    this.latest=null
+    this.state='connecting'
+    this.camera?.reset()
+    this.send('status',this.state)
+    this.send('detail',this.detailState())
+    this.input.start()
+    return true
+  }
   timingState(){
-    return {active:!!this.probe,reading:this.reading??null,failed:!!this.timingFailed,
+    return {seconds:this.profile.seconds,active:!!this.probe,reading:this.reading??null,failed:!!this.timingFailed,
       restricted:!!this.profile.cameraWorker}
   }
   startTiming(){
-    if(!this.profile.timing || this.probe || !this.clients.size || this.state!=='live') return false
+    if(!this.profile.timing || this.probe || this.selection || !this.clients.size || this.state!=='live') return false
     if(this.profile.cameraWorker){
       const point=this.history.at(-1)
       if(!timingSafe(point?.camera) || Date.now()-point.at>2000) return false
@@ -269,12 +316,14 @@ export class Relay {
     this.clients.add(res)
     this.prune(Date.now())
     const snap = {history:this.history, state:this.state, latest:this.latest}
+    if(this.profile.allowed) snap.detail=this.detailState()
     if(this.profile.timing) snap.timing=this.timingState()
     res.write('retry: 2000\n\n'+encode('snapshot',snap))
     res.once('close',()=>{
       this.clients.delete(res)
       if (!this.clients.size) {
         this.stopTiming()
+        if(this.selection) return this.stop()
         this.idle = setTimeout(()=>this.stop(),this.times.idle)
       }
     })
@@ -297,6 +346,7 @@ export class Relay {
     this.stopTiming()
     this.reading=null
     this.timingFailed=false
+    this.clearDetail()
     this.input.stop()
     this.monitor?.stop()
     this.camera?.reset()
@@ -343,6 +393,10 @@ export class Relay {
     this.history.push(p)
     this.prune(p.at)
     this.latest=packet
+    if(this.selection){
+      if(packet.modules!==this.selection.join(',')) this.clearDetail()
+      this.send('detail',this.detailState())
+    }
     this.state='live'
     this.send('sample',{point:p,packet})
   }
