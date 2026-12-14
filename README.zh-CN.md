@@ -75,7 +75,7 @@ Linux 先完成构建，用 `make install PREFIX="$HOME/.local/edgescope"` 将�
 
 ## 原生相机监控
 
-在受测 RK3568 相机上，EdgeScope 已取代 S22 网页看板。两个浏览器标签页共享一个原生 SSH 采集器。保留 `rkcammon` 作为 SSH 终端排障工具。[实板验收报告](docs/migration.md#board-handoff)记录了分段计时、预览积压、写盘压力、故障恢复和验证边界。
+在受测 RK3568 相机上，EdgeScope 已取代 S22 网页看板。两个浏览器标签页共享一个原生 SSH 采集器。SSH 终端使用 `edgescope camera --lang zh`。P35 可用 `edgescope camera --supervisor PID --count 3` 直接输出 [S21 监管状态 v2 JSON](docs/supervisor-v2.md)，无需另装监控程序。[实板验收报告](docs/migration.md#board-handoff)记录了分段计时、预览积压、写盘压力、故障恢复和验证边界。
 
 1. 在设备上运行 `build/edgescope --unit example.service --camera --count 3`，检查本机 v4/v3/v2 状态接口。将示例替换为实际监督器单元名，也可以指定监督器 PID。运行用户须与发布方同一 UID。采集器会核对对端与消息布局，业务数据不可用时仍采集系统指标。
 2. 按[接入说明](web/README.md#可选相机数据源)调整[相机配置示例](web/camera.example.json)。常规监控只需采集器。移除 `timing` 即可关闭主动计时入口，省略 `redirectS22` 则不占用 18368 端口。

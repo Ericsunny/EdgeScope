@@ -77,15 +77,15 @@ Opt in on both sides with `edgescope watch --share` and `"share":true`. Same exe
 
 * `edgescope camera --basic --interval 1 --count 3` provides a passive terminal view. The default target is `entrance30.service`, override with `--unit`. The same executable may be invoked as `rkcammon` in an **isolated directory**. This project does not install that alias. For live ISP path sequences and socket queues select `devices,clients` in watch.
 * `edgescope camera --journal --count 10` reads at most 200 lines of this boot for the unit using journalctl. Journal messages can contain sensitive data. The status socket supplies the live rates. Journal cadence and hits per log window differ from the producer rate.
-* `edgescope camera --supervisor PID --count 2` deliberately delegates v2 numeric JSON to a separate installed `/usr/local/bin/rkcammon --basic`. `--legacy` uses that passive panel too. Missing or self-referential binaries fail closed. Existing scripts expecting exact v2 fields still depend on the old executable.
+* In P34a and P34b the two legacy paths needed an external executable. [P35](supervisor-v2.md) implements `edgescope camera --supervisor PID --count 2` as a native integer v2 stream. `--legacy` selects the passive EdgeScope panel.
 
 上述入口提供只读相机终端，可指定服务、间隔和次数。可在独立目录用同名软链接验证，安装程序不创建系统别名。双路 ISP 序号和发送队列用 watch 的 devices,clients。日志仅取本次启动的指定服务，最多 200 行，可能含敏感信息。业务速率来自状态套接字，日志命中数与日志年龄是另一种口径。
 
-旧脚本依赖 v2 数字时间戳，supervisor 和 legacy 显式转交独立安装的旧程序并强制只读。旧版缺失或指向自身时拒绝执行。
+P34a、P34b 的两个兼容入口曾经依赖旧程序。[P35](supervisor-v2.md) 已改为原生输出监管状态 v2 整数 JSON，`--legacy` 直接显示 EdgeScope 只读面板。
 
-**P34a verified / 被动兼容通过** · The isolated entry and alias read the panel, passive fallback and v2 supervisor stream. Journal lines and the live socket agreed on zero RTSP clients. Two ISP counters advanced with no driver loss. Socket change and backpressure parsing have fixture coverage only in this round. The first active build stopped after six reports. See P34b below for the subsequent fix. Keep the original command installed.
+**P34a verified / 被动兼容通过** · The isolated entry and alias read the panel, passive fallback and v2 supervisor stream. Journal lines and the live socket agreed on zero RTSP clients. Two ISP counters advanced with no driver loss. Socket change and backpressure parsing have fixture coverage only in this round. The first active build stopped after six reports. See P34b below for the subsequent fix. The original command was retained during that test.
 
-独立入口和临时别名实测面板、旧版只读回退及 v2 数据。日志与实时状态一致，RTSP 客户端为零。两路 ISP 计数递增，驱动丢帧为零。连接变化及背压解析本轮仅用测试数据验证。早期主动候选取得六条计时后提前停止，后续修复见下文 P34b。保留原命令。
+独立入口和临时别名实测面板、旧版只读回退及 v2 数据。日志与实时状态一致，RTSP 客户端为零。两路 ISP 计数递增，驱动丢帧为零。连接变化及背压解析本轮仅用测试数据验证。早期主动候选取得六条计时后提前停止，后续修复见下文 P34b。当时保留原命令。
 
 [Full board comparison, active stop and evidence limits / 实板对照、停止记录和证据边界](observer-board.md)
 
@@ -100,3 +100,11 @@ The first two-sample alias check gave 14.47 Hz over one short interval. A twelve
 The corrected resolver accepts a direct scanner child while retaining the unique worker and image checks. Two isolated 11 s requests completed with 314 matched calls and no reported loss. Manual timing has a cost. The helper used 8.59% of a core in matched intervals. Default collection stays passive. The installed P28 and SSH fallback were left in place.
 
 新逻辑允许监管进程的直接巡检子进程同时存在，仍校验唯一推理进程和可执行文件。两次 11 秒隔离计时均完成，共配对 314 次，无上报追踪丢失。匹配窗口内助手占单核 8.59%，只按需启用。默认保持被动采集，正式 P28 与 SSH 排障命令均未替换。
+
+## P35 · Native v2 output / 原生 v2 输出
+
+[Protocol, examples and paired board results / 接口、用例与实板配对结果](supervisor-v2.md)
+
+The supervisor stream pins its initial instance and exits on replacement. It reads the publisher directly without tracing. The default dashboard still negotiates the latest available schema.
+
+监管状态流绑定初始实例，实例变化后退出。采集器直读发布端，不挂探针。默认网页仍协商最新可用版本。

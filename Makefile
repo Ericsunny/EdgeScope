@@ -31,15 +31,19 @@ $(BUILD)/edgescope-trace: trace/main.cpp agent/system.cpp $(HEADERS) | $(BUILD)
 $(BUILD)/activity: tests/activity.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(FLAGS) $< -pthread $(LDFLAGS) -o $@
 
+$(BUILD)/v2-tests: tests/v2.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< -o $@
+
 $(BUILD)/timing-tests: tests/timing.cpp timing/guard.hpp timing/window.hpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< -o $@
 
 $(BUILD)/locks: tests/locks.cpp trace/locks.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(FLAGS) $< -pthread -o $@
 
-test: all $(BUILD)/tests $(BUILD)/activity $(BUILD)/timing-tests $(BUILD)/timing-target $(BUILD)/locks
+test: all $(BUILD)/tests $(BUILD)/v2-tests $(BUILD)/activity $(BUILD)/timing-tests $(BUILD)/timing-target $(BUILD)/locks
 	$(BUILD)/locks > $(BUILD)/locks.ndjson
 	$(BUILD)/timing-tests
+	$(BUILD)/v2-tests $(BUILD)/edgescope
 	! $(BUILD)/edgescope-timing --pid 1 --seconds 61 2>/dev/null
 	$(BUILD)/tests
 	$(BUILD)/edgescope --count 1 >/dev/null

@@ -39,6 +39,17 @@ static_assert(v2_bytes==480 && v3_bytes==576 && sizeof(Snapshot)==616 && offseto
 int find_owner(const Options&,const Files&);
 bool valid(const Snapshot&,int owner,uint64_t now);
 bool receive(int fd,int owner,Snapshot&);
+// The S21 stream also represents startup and draining. These states must
+// never satisfy the normal collector's live-snapshot validation.
+uint64_t monotonic_ns();
+bool read_v2(int owner,Snapshot&);
+struct V2Metrics {
+    int64_t rss_kib=-1, fds=-1;
+    std::optional<int64_t> max_temp_mc;
+};
+V2Metrics v2_metrics(const Files&,int recorder);
+string encode_v2(const Snapshot&,uint64_t now,const V2Metrics&);
+string supervisor_sample(int owner,uint64_t& instance);
 // Keep only counters. Never reuse diagnostics or descriptors across samples.
 class DetailDemand {
     uint64_t instance=0, opened=0, sealed=0, failed=0, refused=0;

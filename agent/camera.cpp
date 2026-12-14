@@ -8,13 +8,12 @@
 #include <unistd.h>
 
 namespace edge::camera {
-namespace {
-uint64_t mono(){
+uint64_t monotonic_ns(){
     timespec t{};
     if (clock_gettime(CLOCK_MONOTONIC,&t)) return 0;
     return uint64_t(t.tv_sec)*1000000000+t.tv_nsec;
 }
-string stamp(uint64_t n){return quote(std::to_string(n));}
+namespace {
 bool current_result(const Frame& f,uint64_t now){
     return f.phase==2 && f.epoch && f.generation && f.health==1 && f.accepted &&
         f.result_source_ns && f.result_source_ns<=f.result_ready_ns && f.result_ready_ns<=f.valid_ns &&
@@ -72,16 +71,52 @@ bool valid(const Snapshot& s,int owner,uint64_t now){
         f.complete_ns<=f.sent_ns && f.phase>=1 && f.phase<=4 && f.accepted<=f.received;
 }
 
-bool receive(int fd,int owner,Snapshot& s){
+namespace {
+bool receive_packet(int fd,int owner,Snapshot& s,int timeout){
     ucred peer{};
     socklen_t len=sizeof peer;
     if (getsockopt(fd,SOL_SOCKET,SO_PEERCRED,&peer,&len) || len!=sizeof peer ||
         peer.pid!=owner || peer.uid!=geteuid()) return false;
     pollfd readable{fd,POLLIN,0};
-    if (poll(&readable,1,150)<=0 || !(readable.revents&POLLIN)) return false;
+    if (poll(&readable,1,timeout)<=0 || !(readable.revents&POLLIN)) return false;
     s={};
     auto n=recv(fd,&s,sizeof s,MSG_TRUNC|MSG_DONTWAIT);
-    return n>0 && n==s.length && valid(s,owner,mono());
+    return n>0 && n==s.length;
+}
+
+enum class Status { received, absent, invalid };
+
+Status fetch(int id,unsigned version,Snapshot& s,bool legacy=false) {
+    sockaddr_un addr{};
+    addr.sun_family=AF_UNIX;
+    const int n=std::snprintf(addr.sun_path+1,sizeof(addr.sun_path)-1,
+        "entrance.status.v%u.%u.%d",version,unsigned(geteuid()),id);
+    if (n<1 || size_t(n)>=sizeof(addr.sun_path)-1) return Status::invalid;
+    const int fd=socket(AF_UNIX,SOCK_SEQPACKET|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
+    if (fd<0) return Status::invalid;
+    const int rc=connect(fd,reinterpret_cast<sockaddr*>(&addr),offsetof(sockaddr_un,sun_path)+1+n);
+    const int error=errno;
+    const bool ok=!rc && receive_packet(fd,id,s,legacy?600:150) && s.version==version;
+    close(fd);
+    if (rc && (error==ECONNREFUSED || error==ENOENT)) return Status::absent;
+    return ok?Status::received:Status::invalid;
+}
+} // namespace
+
+bool receive(int fd,int owner,Snapshot& s){
+    return receive_packet(fd,owner,s,150) && valid(s,owner,monotonic_ns());
+}
+
+bool read_v2(int owner,Snapshot& s){
+    if (owner<=0 || fetch(owner,2,s,true)!=Status::received) return false;
+    // The original v2 publisher can send an empty first frame, or -1 for
+    // a recorder that has exited. Neither is a usable result-age sample.
+    const auto& f=s.frame;
+    if (s.length!=v2_bytes || s.owner!=owner || !s.instance || !s.now_ns ||
+        (s.recorder<=0 && !(s.closing && s.recorder==-1))) return false;
+    if (!f.serial) return !f.instance;
+    return f.version==2 && f.size==sizeof f && f.instance==s.instance &&
+        f.sent_ns<=s.now_ns && f.phase>=1 && f.phase<=4;
 }
 
 bool DetailDemand::sample(const Snapshot& s,bool force,bool adaptive){
@@ -100,7 +135,14 @@ bool DetailDemand::sample(const Snapshot& s,bool force,bool adaptive){
            s.throttled || ((s.admission | f.admission) & 2);
 }
 
-string encode(const Snapshot& s,uint64_t now,bool detail){
+namespace {
+string serialize(const Snapshot& s,uint64_t now,bool detail,const V2Metrics* v2){
+    // Integer conversion is lossless even above 2^53. Only the native
+    // EdgeScope envelope quotes timestamps for JavaScript clients.
+    auto stamp=[v2](uint64_t n){
+        auto text=std::to_string(n);
+        return v2?text:quote(text);
+    };
     Object root,f,age;
     const auto& p=s.frame;
     root.add("schema_version",std::to_string(s.version));
@@ -125,67 +167,71 @@ string encode(const Snapshot& s,uint64_t now,bool detail){
         }
         f.add("open_reject",counts+"]");
     }
+#define ROOT(k) root.add(#k,std::to_string(s.k))
+    ROOT(owner); ROOT(recorder);
     root.add("instance",stamp(s.instance));
     root.add("now_ns",stamp(s.now_ns));
-#define ROOT(k) root.add(#k,std::to_string(s.k))
-    ROOT(owner); ROOT(recorder); ROOT(pending); ROOT(pending_bytes); ROOT(oldest_s);
-    ROOT(conflicts); ROOT(queued); ROOT(peak); ROOT(delivered); ROOT(errors);
-    ROOT(retries); ROOT(closing); ROOT(admission); ROOT(scanning);
+    ROOT(pending); ROOT(pending_bytes); ROOT(oldest_s); ROOT(conflicts); ROOT(queued); ROOT(peak);
+    ROOT(delivered); ROOT(errors); ROOT(retries); ROOT(closing); ROOT(admission); ROOT(scanning);
 #undef ROOT
+    if (v2) {
+        root.add("rss_kib",std::to_string(v2->rss_kib));
+        root.add("fds",std::to_string(v2->fds));
+        root.add("max_temp_mc",v2->max_temp_mc?std::to_string(*v2->max_temp_mc):"null");
+    }
 #define FIELD(k) f.add(#k,std::to_string(p.k))
-    FIELD(serial); FIELD(completed); FIELD(phase); FIELD(epoch); FIELD(driver_seq); FIELD(recovery_count);
+#define TIME(k) f.add(#k,stamp(p.k))
+    FIELD(serial); TIME(sent_ns); FIELD(completed); TIME(dq_ns); TIME(complete_ns);
+    FIELD(phase); FIELD(epoch); FIELD(driver_seq); FIELD(recovery_count);
     FIELD(gaps); FIELD(writer_progress); FIELD(queue_bytes); FIELD(queue_peak); FIELD(sealed); FIELD(failed);
     FIELD(busy); FIELD(generation); FIELD(health); FIELD(streak); FIELD(received); FIELD(accepted); FIELD(positive);
-    FIELD(event); FIELD(segment); FIELD(trigger_seq); FIELD(admission); FIELD(free_mb); FIELD(preroll_ready);
-    FIELD(admitted); FIELD(opened); FIELD(refused); FIELD(first_us); FIELD(last_us);
-    FIELD(skipped); FIELD(lag_packets); FIELD(volume_sample_ms); FIELD(clients); FIELD(preview_alloc_failures);
-    FIELD(trigger_kind); FIELD(volume_state); FIELD(encoder_failures); FIELD(return_failures); FIELD(packet_alloc_failures);
-#undef FIELD
-    f.add("sent_ns",stamp(p.sent_ns));
-    f.add("complete_ns",stamp(p.complete_ns));
-    f.add("dq_ns",stamp(p.dq_ns));
-    f.add("valid_ns",stamp(p.valid_ns));
-    f.add("preview_ns",stamp(p.preview_ns));
-    f.add("writer_ns",stamp(p.writer_ns));
-    f.add("seal_ns",stamp(p.seal_ns));
-    f.add("preview_stop_ns",stamp(p.preview_stop_ns));
+    TIME(valid_ns);
     f.add("stale",std::to_string(p.reject[1]));
-    Array rejected;
-    for (auto n:p.reject) rejected.add(std::to_string(n));
-    f.add("reject",rejected.str());
-    if (current_result(p,now)) {
+    if (!s.closing && p.serial && p.sent_ns<=s.now_ns && s.now_ns<=now && current_result(p,now)) {
         age.add("source_ns",stamp(p.result_source_ns));
         age.add("ready_ns",stamp(p.result_ready_ns));
         age.add("accept_ns",stamp(p.valid_ns));
         age.add("src_to_ready_ns",stamp(p.result_ready_ns-p.result_source_ns));
-        age.add("ready_to_accept_ns",stamp(p.valid_ns-p.result_ready_ns));
         age.add("src_to_accept_ns",stamp(p.valid_ns-p.result_source_ns));
+        age.add("ready_to_accept_ns",stamp(p.valid_ns-p.result_ready_ns));
         f.add("result_age",age.str());
     } else f.add("result_age","null");
+    FIELD(event); FIELD(segment); FIELD(trigger_seq); FIELD(admission); FIELD(free_mb); FIELD(preroll_ready);
+    FIELD(admitted); FIELD(opened); FIELD(refused); FIELD(first_us); FIELD(last_us);
+    TIME(seal_ns); TIME(preview_stop_ns); FIELD(skipped); FIELD(lag_packets); FIELD(volume_sample_ms);
+    TIME(preview_ns); TIME(writer_ns); FIELD(clients); FIELD(preview_alloc_failures);
+    FIELD(trigger_kind); FIELD(volume_state); FIELD(encoder_failures); FIELD(return_failures); FIELD(packet_alloc_failures);
+#undef TIME
+#undef FIELD
+    Array rejected;
+    for (auto n:p.reject) rejected.add(std::to_string(n));
+    f.add("reject",rejected.str());
     root.add("frame",f.str());
-    root.add("diagnostics",detail ? diagnostics::collect(s.recorder,s.owner) : "null");
+    if (!v2) root.add("diagnostics",detail ? diagnostics::collect(s.recorder,s.owner) : "null");
     return root.str();
+}
+} // namespace
+
+string encode(const Snapshot& s,uint64_t now,bool detail){
+    return serialize(s,now,detail,nullptr);
+}
+
+string encode_v2(const Snapshot& s,uint64_t now,const V2Metrics& metrics){
+    if (s.version!=2 || s.length!=v2_bytes) throw std::invalid_argument("expected v2 snapshot");
+    return serialize(s,now,false,&metrics);
 }
 
 string collect(const Options& opt,DetailDemand& demand){
     const string missing="{\"unavailable\":true}";
     const int id=find_owner(opt,Files{});
     if (!id) return missing;
-    for (int version:{4,3,2}) {
-        sockaddr_un addr{};
-        addr.sun_family=AF_UNIX;
-        const int n=std::snprintf(addr.sun_path+1,sizeof(addr.sun_path)-1,
-            "entrance.status.v%d.%u.%d",version,unsigned(geteuid()),id);
-        if (n<1 || size_t(n)>=sizeof(addr.sun_path)-1) return missing;
-        const int fd=socket(AF_UNIX,SOCK_SEQPACKET|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
-        if (fd<0) return missing;
+    for (unsigned version:{4,3,2}) {
         Snapshot s{};
-        const int rc=connect(fd,reinterpret_cast<sockaddr*>(&addr),offsetof(sockaddr_un,sun_path)+1+n);
-        const int error=errno;
-        const bool ok=!rc && receive(fd,id,s) && s.version==unsigned(version);
-        close(fd);
-        if (ok) return encode(s,mono(),demand.sample(s,opt.camera_detail,!opt.basic));
-        if (!rc || (error!=ECONNREFUSED && error!=ENOENT)) break;
+        auto status=fetch(id,version,s);
+        if (status==Status::absent) continue;
+        const auto now=monotonic_ns();
+        if (status!=Status::received || !valid(s,id,now)) return missing;
+        return encode(s,now,demand.sample(s,opt.camera_detail,!opt.basic));
     }
     return missing;
 }

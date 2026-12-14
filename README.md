@@ -68,7 +68,7 @@ Use `make install PREFIX="$HOME/.local/edgescope"` to stage the three native too
 
 ## Native camera monitoring
 
-EdgeScope replaced the S22 web dashboard on the tested RK3568 camera. Two browser tabs shared one native SSH collector. The existing `rkcammon` terminal tool remains available for SSH diagnostics. The [board acceptance report](docs/migration.md#board-handoff) covers timing, backlog, writer pressure, recovery and the limits of the test.
+EdgeScope replaced the S22 web dashboard on the tested RK3568 camera. Two browser tabs shared one native SSH collector. Use `edgescope camera` over SSH. P35 implements [S21 supervisor v2 JSON](docs/supervisor-v2.md) directly with `edgescope camera --supervisor PID --count 3`. No separate monitor is required. The [board acceptance report](docs/migration.md#board-handoff) covers timing, backlog, writer pressure, recovery and the limits of the test.
 
 1. Check the camera's local v4/v3/v2 status interface with `build/edgescope --unit example.service --camera --count 3`. Use the actual supervisor unit or select its PID. The reader must share the publisher's UID. It checks the peer and message layout. System monitoring continues if camera data is unavailable.
 2. Adapt the [camera profile](web/camera.example.json) using the [setup guide](docs/guide.md#optional-camera-adapter). Ordinary monitoring needs only the collector. Remove `timing` for passive monitoring and omit `redirectS22` to leave port 18368 unused.

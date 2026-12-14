@@ -81,6 +81,7 @@ struct Options {
     bool pss = false;
     bool compact = false;
     bool camera = false;
+    bool supervisor_v2 = false;
     bool bsp = false;
     bool gpu_busy = false;
     bool camera_detail = false;

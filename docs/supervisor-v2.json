@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-14",
+  "kernel": "4.19.232 #68",
+  "service": "S26",
+  "reference": "S21 (--basic --supervisor)",
+  "candidate": "P35 (camera --supervisor)",
+  "agentSha256": "e136dd50d376fbc3e7f18ca4184de72558498f92679f05ef3dd440ee3bee32f8",
+  "rows": 16,
+  "bytes": 21137,
+  "digest": "3adf9daf3dcbec5b930cd26aa15cfec57322992b16a4b0401642deaeb19254f6",
+  "keys": [
+    21,
+    51,
+    6
+  ],
+  "frames": 448,
+  "sequence": 448,
+  "results": 223,
+  "dt": 14.934235667000001,
+  "fps": 29.998187385641714,
+  "hz": 14.932133453120764,
+  "age": 55.32853175,
+  "performance": [
+    {
+      "name": "S21",
+      "seconds": 12.02,
+      "oneCorePct": 0.135327,
+      "scheduledMs": 16.266253,
+      "hwmKiB": 1332
+    },
+    {
+      "name": "P35",
+      "seconds": 12.02,
+      "oneCorePct": 0.15084,
+      "scheduledMs": 18.131002,
+      "hwmKiB": 1380
+    }
+  ],
+  "readers": [
+    {
+      "version": "P28",
+      "n": 16,
+      "fps": 29.99,
+      "hz": 14.89,
+      "age": 63.65
+    },
+    {
+      "version": "P34b",
+      "n": 16,
+      "fps": 29.99,
+      "hz": 14.89,
+      "age": 63.65
+    },
+    {
+      "version": "source",
+      "n": 16,
+      "fps": 29.99,
+      "hz": 14.89,
+      "age": 63.65
+    }
+  ],
+  "gateway": {
+    "liveAfterWarmup": 8,
+    "lastFps": 30.01,
+    "lastHz": 15.01,
+    "storage": "unknown"
+  },
+  "unchangedCamera": true,
+  "errorsAdded": {
+    "gaps": 0,
+    "stale": 0,
+    "encode": 0,
+    "returns": 0
+  },
+  "attachments": 0
+}

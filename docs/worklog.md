@@ -109,3 +109,11 @@ P0 makes GPU utilisation optional. The initial missing snapshot is documented. A
 A passive comparison reproduced a scanner fork invalidating the worker lookup. The revised chain check, reason codes, guarded relay and passive preflight passed regression tests. The first diagnostic run lacked a timely close acknowledgement and was excluded. Two shorter runs completed, one during a confirmed scanner overlap. The helper used 8.59% of a core in matched windows. No camera or production monitoring changes.
 
 只读对照复现巡检子进程导致推理目标识别失败。父进程链校验、停止原因、网关保护和无挂载预检通过回归。首次定位未及时确认退出，剔除。缩短预算后两轮完整通过，其中一次捕获同名子进程重叠。助手在匹配窗口占单核 8.59%。未改相机或正式监控。
+
+## P35 · 2026-12-14
+
+[Native supervisor v2 / 原生监管 v2](supervisor-v2.md) · [Measurements / 测量](supervisor-v2.json)
+
+P34b delegated two compatibility commands to an installed monitor. P35 reads the v2 socket, pins its first instance and emits exact integer tokens. The legacy panel now renders locally. Linux fixtures and process tracing verified independence. Two independent passive readers returned 16 identical lines on RK3568. The v2 adapter cannot show v4 archive health. Service and gateway installations stayed unchanged.
+
+P34b 有两个入口转交旧程序。P35 直读 v2 套接字，绑定首个实例，按整数输出，兼容面板也由本程序渲染。Linux 模拟发布端和进程调用记录确认独立运行。实板两路被动读取得到 16 条完全一致的记录。v2 缺少 v4 归档健康信息。未变更正式服务和网关。

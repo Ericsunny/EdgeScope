@@ -20,7 +20,7 @@ A profile shares one collector among up to eight streams. Pausing freezes the cu
 
 ## Optional camera adapter
 
-Use `"camera":"native"` with the supervisor PID or unit for v3 with v2 fallback on a compatible LP64 host. The agent must share the supervisor UID and be allowed to read the local socket and process metadata. It verifies the sender, instance, message sizes and monotonic times. A stale or incompatible camera should leave the host stream available. Optional v1 preview and writer details require permission to read their metadata. Keep the old profile under a different ID for comparison.
+Use `"camera":"native"` with the supervisor PID or unit for v4 with v3 and v2 fallback on a compatible LP64 host. The agent must share the supervisor UID and be allowed to read the local socket and process metadata. It verifies the sender, instance, message sizes and monotonic times. A stale or incompatible camera should leave the host stream available. Optional v1 preview and writer details require permission to read their metadata. Keep the old profile under a different ID for comparison.
 
 For the tested camera topology, copy [camera.example.json](../web/camera.example.json) to `local/devices.json`, change the SSH alias, both binary paths and the unit name, then restart the gateway. This example enables both optional features below. Omit either one if it is unnecessary. [中文接入说明](../web/README.md#可选相机数据源)
 
@@ -37,7 +37,7 @@ The `timing` object enables a manual control. A session adds a short-lived timin
 
 Select exactly one. The web gateway checks the automatic mode against a recent, healthy snapshot with valid result age, pre-roll ready, no active recording and no RTSP clients. Both the summary and the client list must confirm zero connections. A SETUP connection alone blocks timing. When these conditions disappear, the camera generation changes or selected error counters increase, the gateway closes the session on the next sample. Disconnects never restart timing automatically.
 
-Select **Start timing** for the configured duration or **Stop now** to end the shared session. Pausing one view keeps timing active. Closing the last tab stops timing immediately. With a camera profile, CSV exports have 25 columns, or 36 when the window includes timing data. Avoid concurrent probes. Use `rkcammon --basic` for a passive terminal check.
+Select **Start timing** for the configured duration or **Stop now** to end the shared session. Pausing one view keeps timing active. Closing the last tab stops timing immediately. With a camera profile, CSV exports have 25 columns, or 36 when the window includes timing data. Avoid concurrent probes. Use `edgescope camera --basic` for a passive terminal check.
 
 On an authorized test system, first use `build/edgescope-timing --check-camera example.service --seconds 15` to check the process chain, symbols and idle state without attaching. For a short active check use `build/edgescope-timing --camera-unit example.service --seconds 5`. This helper monitors the camera independently. Setup counts towards its budget. A camera stop can report a condition such as `supervisor-ambiguous` or `changed-stale`. Fixed `--pid` mode skips camera protection. Verify cleanup after any interruption.
 
@@ -49,7 +49,9 @@ For rollback, stop EdgeScope on the workstation, restart the previous local web 
 
 ### Legacy input
 
-Add `"camera":{"binary":"/opt/example/monitor-web"}` to a profile for an existing S22 monitor with --dashboard support. For an S21 monitor use `"camera":{"binary":"/opt/example/monitor","supervisor":1234}` with the actual supervisor PID. Update that PID after a restart. Both inputs must run on the same device. EdgeScope starts one additional read-only monitor per active camera profile and never sends probe control bytes.
+For existing S21 v2 consumers, P35 accepts `"camera":{"binary":"/opt/example/edgescope","supervisor":1234}`. Use the absolute collector path and the current supervisor PID. Refresh it after a restart. The gateway starts an extra read-only stream on the same device using `--supervisor`. [Native v2 contract and test](supervisor-v2.md). Prefer `"camera":"native"` with a unit for a single collector and current storage data.
+
+An existing S22 source can still use `"camera":{"binary":"/opt/example/monitor-web"}`. This separate profile requires the external S22 `--dashboard` protocol. The gateway never sends probe control bytes to that source.
 
 Completed frames and accepted results use application counters over 0.4 to 5.5 seconds. Age uses the source, ready and acceptance timestamps of the same result. Invalid or stale readings are hidden. A reading older than 2 seconds is stale. Storage data expires after 20 seconds. The network summary excludes loopback and can count virtual interfaces twice. The disk summary is available for a single whole disk only. Inspect individual devices on the hardware page.
 

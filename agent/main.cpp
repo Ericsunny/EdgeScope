@@ -26,7 +26,8 @@ void stop(int) { stopping = 1; }
 void usage() {
     std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
               << "  camera [--unit NAME.service] [--interval SEC] [--basic] [--journal]\n"
-              << "  camera --legacy | --supervisor PID   passive installed rkcammon fallback\n"
+              << "  camera --legacy           native passive camera panel\n"
+              << "  [camera] --supervisor PID [--interval SEC] [--count N]   native v2 NDJSON\n"
               << "  watch [--lang en|zh]      live terminal or plain text\n"
               << "  watch --replay            render recorded EdgeScope NDJSON from stdin\n"
               << "  --interval-ms 250..60000  default 1000\n"
@@ -110,6 +111,27 @@ bool wait_until_tick(steady_clock::time_point deadline, bool check_pipe,Hub* hub
         if (rc > 0) return false; // one-way stream; any input ends the session
     }
     return false;
+}
+
+// One read-only status connection per sample. Keep the first supervisor
+// instance pinned and never mix host records or error text into stdout.
+int supervisor_stream(const Options& opt) {
+    const int owner=parse_int(opt.target,1,2147483647);
+    uint64_t instance=0;
+    for (int count=opt.count; !stopping;) {
+        auto line=camera::supervisor_sample(owner,instance);
+        if (line.empty()) {
+            if (stopping) break;
+            std::cerr<<(instance?"supervisor unavailable or replaced\n":
+                                 "v2 supervisor status unavailable or invalid\n");
+            return 1;
+        }
+        std::cout<<line<<'\n'<<std::flush;
+        if (!std::cout) return 1;
+        if (count && !--count) break;
+        if (!wait_until_tick(steady_clock::now()+milliseconds(opt.interval),false,nullptr)) break;
+    }
+    return 0;
 }
 
 int run(const Options& opt,Hub* hub) {
@@ -211,8 +233,10 @@ int main(int argc, char** argv) {
     try {
         string name=argv[0];
         const bool alias=name.substr(name.rfind('/')+1)=="rkcammon";
-        auto o=alias?camera_cli(argc,argv,1):argc>1 && !std::strcmp(argv[1],"camera")?
+        const bool direct=argc>1 && !std::strcmp(argv[1],"--supervisor");
+        auto o=(alias || direct)?camera_cli(argc,argv,1):argc>1 && !std::strcmp(argv[1],"camera")?
             camera_cli(argc,argv,2):parse(argc,argv);
+        if (o.supervisor_v2) return supervisor_stream(o);
         return o.share?subscribe(o,run,stopping):run(o,nullptr);
     }
     catch (const std::exception& error) {
