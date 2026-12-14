@@ -63,6 +63,49 @@ static void bsp_checks() {
     assert(bsp({f.root}).find("\"truncated\":true")!=string::npos);
 }
 
+static void buffers_test() {
+    Fixture f;
+    f.put("/dmabuf:one","");
+    for (string id:{"77","78"}) {
+        auto base="/proc/"+id;
+        f.put(base+"/fdinfo/1","size:\t4096\ncount:\t93\nexp_name: drm\n");
+        fs::create_directories(f.root+base+"/fd");
+        fs::create_symlink(f.root+"/dmabuf:one",f.root+base+"/fd/1");
+    }
+    // Relative link targets also allow testing the kernel link spelling.
+    auto dir=f.root+"/proc/77/fd/";
+    fs::create_symlink("dmabuf:fixture",dir+"2");
+    fs::create_symlink("dmabuf:fixture",dir+"3");
+    fs::create_symlink("pipe:[11]",dir+"4");
+    f.put("/proc/77/fd/dmabuf:fixture","");
+    for (string id:{"2","3"}) f.put("/proc/77/fdinfo/"+id,"size: 4096\nexp_name: drm\ncount: 93\n");
+    Resources r;
+    r.begin(0,true);
+    r.observe({f.root},"/proc/77",77,1);
+    auto row=r.get(77,1);
+    assert(row.find("\"refs\":2,\"objects\":1,\"bytes\":4096")!=string::npos);
+    assert(row.find("\"pipe\":1")!=string::npos && row.find("fixture")==string::npos);
+    fs::create_hard_link(dir+"dmabuf:fixture",f.root+"/proc/78/fd/dmabuf:same");
+    fs::create_symlink("dmabuf:same",f.root+"/proc/78/fd/2");
+    f.put("/proc/78/fdinfo/2","size: 4096\nexp_name: drm\n");
+    r.observe({f.root},"/proc/78",78,1);
+    assert(r.group.refs==3 && r.group.bytes==4096 && r.group.shared==1);
+    f.put("/proc/78/fdinfo/2","size: 4096\n");
+    r.begin(5000,true);
+    r.observe({f.root},"/proc/78",78,1);
+    assert(!r.group.complete && r.get(78,1).find("\"bytes\":null")!=string::npos);
+    r.begin(10000,true);
+    r.remaining=1;
+    r.observe({f.root},"/proc/77",77,1);
+    assert(!r.group.complete && r.get(77,1).find("\"count\":4")!=string::npos);
+    assert(!dma_size("size: -1\nexp_name: drm\n"));
+    BufferSet aliases;
+    aliases.add({1,1},16,77);
+    aliases.add({1,1},32,77);
+    assert(!aliases.complete);
+    std::cout<<"PASS FD classification, DMA aliasing, sharing, incomplete data and bounded detail\n";
+}
+
 static void resources_test() {
     Fixture f;
     f.put("/proc/meminfo","CmaTotal: 4096 kB\nCmaFree: 0 kB\n");
@@ -398,6 +441,7 @@ int main() {
     assert(!pmu.usable());
     pmu.running=201;
     assert(!pmu.usable());
+    buffers_test();
     resources_test();
     diagnostics_test();
     {

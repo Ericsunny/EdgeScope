@@ -25,6 +25,7 @@ void usage() {
               << "  --camera-detail           inspect recorder descriptors even while idle\n"
               << "  --gpu-busy                read potentially blocking GPU utilisation\n"
               << "  --bsp                     add passive I2C, video and camera IRQ inventory\n"
+              << "  --fd-detail               classify target FDs and group DMA buffers\n"
               << "  --compact                 send host metadata once per gateway stream\n"
               << "  --pipe                    exit when stdin closes\n"
               << "  --pid PID | --tid TID | --name COMM | --unit NAME.service\n";
@@ -39,6 +40,7 @@ Options parse(int argc, char** argv) {
         if (arg == "--bsp") { opt.bsp=true; continue; }
         if (arg == "--gpu-busy") { opt.gpu_busy=true; continue; }
         if (arg == "--pipe") { opt.pipe = true; continue; }
+        if (arg == "--fd-detail") { opt.fd_detail=true; continue; }
         if (arg == "--compact") { opt.compact=true; continue; }
         if (++i == argc) throw std::invalid_argument("missing option value");
         string value = argv[i];
@@ -48,6 +50,7 @@ Options parse(int argc, char** argv) {
             set_target(opt, arg.substr(2), value);
         else throw std::invalid_argument("unknown option");
     }
+    if (opt.fd_detail && opt.selector.empty()) throw std::invalid_argument("--fd-detail requires a target");
     if (opt.compact && !opt.pipe) throw std::invalid_argument("--compact requires --pipe");
     if (opt.camera_detail && !opt.camera)
         throw std::invalid_argument("--camera-detail requires --camera");

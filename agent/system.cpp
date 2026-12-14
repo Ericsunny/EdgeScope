@@ -224,7 +224,8 @@ string System::processes() {
             if (!candidates.empty()) break;
         }
     }
-    resources.begin(last_ms);
+    resources.begin(last_ms,opt.fd_detail);
+    bool covered=true;
     unsigned count = 0, threads = 0;
     for (auto& pid : candidates) {
         if (!digits(pid)) continue;
@@ -249,7 +250,11 @@ string System::processes() {
         }
         resources.observe(files,path,p.id,p.start);
         Task check;
-        if ((type=="tid" && !found) || !task_stat(files.read(path+"/stat"),check) || check.start!=p.start) continue;
+        if ((type=="tid" && !found) || !task_stat(files.read(path+"/stat"),check) || check.start!=p.start) {
+            covered=false;
+            continue;
+        }
+        if (!resources.rows.count({p.id,p.start})) covered=false;
         Object item;
         item.add("process",describe(p,path,false));
         item.add("threads",children.str());
@@ -259,6 +264,10 @@ string System::processes() {
     result.add("status",quote(type.empty() ? "disabled" : count ? "ok" : "not_found_or_denied"));
     result.add("truncated",truncated ? "true" : "false");
     result.add("items",tasks.str());
+    if (opt.fd_detail) {
+        bool valid=count && covered && !truncated && count==resources.rows.size();
+        result.add("dma",resources.group.report(valid,true));
+    }
     return result.str();
 }
 

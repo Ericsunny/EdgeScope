@@ -40,6 +40,9 @@ export function profiles(config) {
       if (!numeric && !named && !unit) throw Error('Invalid target')
       args.push('--'+key, String(val))
     }
+    if (d.fdDetail!==undefined && typeof d.fdDetail!=='boolean') throw Error('Invalid fdDetail')
+    if (d.fdDetail && !d.target) throw Error('fdDetail requires a target')
+    if (d.fdDetail) args.push('--fd-detail')
     const native=d.camera==='native'
     if (d.cameraDetail!==undefined && (typeof d.cameraDetail!=='boolean' || !native))
       throw Error('cameraDetail requires a native camera')

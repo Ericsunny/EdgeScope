@@ -10,7 +10,7 @@ EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector
 
 [Camera storage alerts and compatibility](docs/storage-alerts.md) · [Lightweight sampling and board gates](docs/lightweight.md)
 
-[P23 · CMA, threads and FDs](docs/resources.md)
+[P23, P26 · CMA, threads, FDs and DMA-BUF](docs/resources.md)
 
 GPU clock reporting stays enabled. GPU utilisation is optional because some drivers block for about 100 ms per read. Use `--gpu-busy` or set `"gpuBusy": true` in the gateway profile with a P0 or newer agent. Missing utilisation is reported as null.
 

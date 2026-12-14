@@ -14,7 +14,7 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。常规采集在目标机�
 
 [相机存储告警与版本兼容](docs/storage-alerts.md) · [轻量化采样与实板验收](docs/lightweight.md)
 
-[P23 · CMA、线程和 FD](docs/resources.md)
+[P23、P26 · CMA、线程、FD 与 DMA-BUF](docs/resources.md)
 
 保留 GPU 频率。部分驱动每次读取 GPU 利用率约阻塞 100 ms，因此默认不读该项。使用 P0 或后续采集器时可加 `--gpu-busy`，或在网关设备配置中设置 `"gpuBusy": true`。未测利用率返回 null。
 

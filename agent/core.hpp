@@ -69,6 +69,7 @@ struct Options {
     int interval = 1000;
     int count = 0;
     bool pipe = false;
+    bool fd_detail = false;
     bool compact = false;
     bool camera = false;
     bool bsp = false;

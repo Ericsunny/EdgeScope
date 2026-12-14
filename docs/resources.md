@@ -22,3 +22,17 @@ Stages ship independently. A source release does not update a running device. Us
 RK3568 #68, Linux 4.19.232, 15 samples. Three refreshes matched procfs across supervisor, recorder and detector. Threads 1/5/1, FDs 12/24/16, soft limits 1024. CMA total 16,384 KiB. A separate read showed 8 KiB free, refresh samples 12/0/0 KiB. Free pages fluctuate. They cannot establish allocation failure or identify a buffer owner. Unit fixtures cover missing data, measured zero, clipping, cache expiry and PID reuse.
 
 同板 15 拍，三次刷新均与独立读取的进程计数一致。管理、录像、检测进程分别为 1/5/1 线程，12/24/16 个 FD，软限制均为 1024。CMA 总量 16384 KiB，另读空闲 8 KiB，三次刷新为 12/0/0 KiB。空闲页会波动，不能据此判定分配失败或归因某个进程。替身覆盖缺测、真零、截断、缓存过期和 PID 复用。
+
+## P26 · DMA-BUF
+
+Use `--fd-detail` or `"fdDetail": true` with a target. Disabled by default. Up to 512 descriptor links per five-second round are classified locally. Only recognized DMA links are checked against fdinfo size and exporter, with device/inode checks around the read. No payloads, paths or exporter strings leave the agent. Missing metadata, detected races or budget exhaustion invalidate affected totals. A directory walk is not an atomic snapshot. Unrecognized link spellings fall under other categories.
+
+目标配置加 `"fdDetail": true` 或命令行加 `--fd-detail`，默认关闭。每 5 秒最多分类 512 条链接。仅对识别到的 DMA 链接读取 fdinfo 的大小和导出者，前后核对设备号与 inode。不读载荷，不输出路径或导出者。缺字段、发现竞态或超限时相应合计无效。目录遍历不具备原子性，未识别的链接形式会归入其他分类。
+
+`process.fd.types.dma` counts FD references and distinct objects per process. `linux.target.dma` deduplicates the selected group and counts distinct objects held by multiple selected PIDs. Never add process totals, PSS or CMA. Kernel fdinfo count includes other references. Shared hardware use does not require FDs in two processes.
+
+进程内按对象去重，目标组再按设备号与 inode 去重，共享指多进程同时持有的可见对象。进程容量不可直接相加，也不能与 PSS 或 CMA 相加。fdinfo 的 count 包含其他引用，硬件共享也未必体现为跨进程持有。
+
+Two board refreshes matched independent fdinfo and stat. Recorder 9 objects / 22,372,352 B, detector 8 / 13,668,352 B. Group 17 references, 17 objects, 36,040,704 B, 0 shared. Fixtures verified aliases within a process and sharing across processes, inconsistent sizes, missing exporter and clipped inspection.
+
+实板两次刷新与独立读取一致。录像 9 个对象 22372352 字节，检测 8 个对象 13668352 字节，合计 17 次引用、17 个对象、36040704 字节，跨进程共享为 0。同进程重复引用、跨进程共享、大小冲突、导出者缺失与扫描截断由替身验证。

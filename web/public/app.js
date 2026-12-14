@@ -237,6 +237,22 @@ function displayTasks(l,compact) {
     list.map(({process:p,threads})=>[p,p.pid,p.state,pct(p.cpu_pct),mib(p.rss_kib),
       p.thread_count??'—',(p.fd?.status==='truncated'?T('已截断'):p.fd?.count??'—')+' / '+(p.fd?.soft_limit??'—'),
       format(p.minor_faults_s),format(p.major_faults_s),threads.length]),reason)
+  const types=proc?.process.fd?.types, dma=types?.dma
+  $('fdTypesPanel').hidden=!t?.dma
+  if(t?.dma) {
+    const count=n=>n??'—'
+    const size=n=>mib(finite(n)?n/1024:null)
+    facts('fdTypes',[
+      [T('所选进程'),proc?.process.name??'—'],
+      [T('DMA 引用 / 对象'),count(dma?.refs)+' / '+count(dma?.objects)],
+      [T('该进程去重容量'),size(dma?.bytes)],
+      [T('目标组去重容量'),t.dma.complete?size(t.dma.bytes):T('采样不完整')],
+      [T('跨进程共享对象'),count(t.dma.shared)],
+      ['Socket / Pipe',count(types?.socket)+' / '+count(types?.pipe)],
+      ['anon_inode / memfd',count(types?.anon)+' / '+count(types?.memfd)],
+      [T('设备路径 / 其他'),count(types?.device_path)+' / '+count(types?.other)]
+    ])
+  }
   put('parent',proc?proc.process.name+' · PID '+proc.process.pid:'—')
   table('threads',[T('线程'),'TID',T('状态'),'CPU',T('运行 ms/s'),T('就绪等待 ms/s')],
     (proc?.threads??[]).map(t=>[t.name,t.tid,t.state,pct(t.cpu_pct),format(t.running_ms_s,2),

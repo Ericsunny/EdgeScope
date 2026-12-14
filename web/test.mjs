@@ -17,6 +17,14 @@ test('camera details are automatic by default and can be forced on native source
   assert.throws(()=>run({cameraDetail:true,camera:undefined}),/cameraDetail/)
 })
 
+test('fdDetail is a targeted opt-in',()=>{
+  const run=o=>profiles({devices:[{...device,target:{pid:2},...o}]}).get('test').run.at(-1)
+  assert.doesNotMatch(run({}),/--fd-detail/)
+  assert.match(run({fdDetail:true}),/--fd-detail/)
+  assert.throws(()=>run({fdDetail:1}),/fdDetail/)
+  assert.throws(()=>run({fdDetail:true,target:undefined}),/fdDetail/)
+})
+
 test('GPU utilisation is a per-profile opt-in',()=>{
   const opts={id:'board',label:'Board',local:true,binary:'/bin/edgescope'}
   const run=o=>profiles({devices:[{...opts,...o}]}).get('board').run
