@@ -1,0 +1,14 @@
+[service] start pid=redacted recorder=redacted instance=redacted
+[service] detector instance=redacted ns=12361069100320 generation=1 health=0 received=0 accepted=0
+open source=10159 trigger=10160 pre_seq=10065 monotonic=12364238447180
+end seq=10290 reason=target_left model_post_ns=2000952421
+ack opened=1 phase=3 error=0 frames=226 results=90 time=12368627958705
+sealed=1 failed=0 refused=0 peak_bytes=1716778 peak_packets=96
+outside_window seq=10289 negative=1 late_ns=472239
+[service] capture exit=0 last_completed=226
+[scan] disk=1 admit=1 existing=0 more=0 orphan=0
+[ffprobe] RGA legacy version probe, compatibility mode
+[delivery] complete event-N5-07.json frames=226
+[scan] disk=0 admit=0 existing=0 more=0 orphan=0
+[service] last sample=17 opened=1 sealed=1 seal_ns=57514339 preview_stop_ns=0 encoder_failures=0 return_failures=0
+[service] peak=1 delivered=1 retries=0 errors=0 scans=15 failed=0

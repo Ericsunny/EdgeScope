@@ -12,6 +12,7 @@ inline Options camera_cli(int argc,char** argv,int first) {
     for (int i=first;i<argc;++i) {
         string key=argv[i];
         if (key=="--legacy") { legacy=true; continue; }
+        if (key=="--journal-stats") { opt.journal_stats=true; continue; }
         if (key=="--journal") { journal=true; continue; }
         if (key=="--basic") continue;
         if (++i==argc) throw std::invalid_argument("missing camera option value");
@@ -25,6 +26,8 @@ inline Options camera_cli(int argc,char** argv,int first) {
     }
     if (opt.selector.empty()) set_target(opt,"unit","entrance30.service");
     if (legacy && opt.supervisor_v2) throw std::invalid_argument("choose a panel or v2 JSON");
+    if (opt.journal_stats && (journal || legacy || opt.supervisor_v2 || opt.interval!=1000 || opt.count))
+        throw std::invalid_argument("journal-stats is a one-shot unit query");
     if (journal) {
         if (legacy || opt.supervisor_v2 || opt.count>200 || opt.interval!=1000)
             throw std::invalid_argument("journal requires a unit and at most 200 lines");

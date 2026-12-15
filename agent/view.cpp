@@ -29,14 +29,46 @@ Lines Panel::lines(View s) {
                 "   RTSP "+f["clients"].text()+(zh?"   事件 ":"   Event ")+f["event"].text());
             if (fresh) out.push_back("   src -> ready "+fmt(a["src_to_ready_ns"].value()/1e6)+
                 " ms   ready -> accept "+fmt(a["ready_to_accept_ns"].value()/1e6)+" ms");
-            for (auto peer:c["diagnostics"]["clients"].items(10))
-                out.push_back("   RTSP "+peer["mode"].text()+"  fd "+peer["fd"].text()+"  "+
-                    peer["send_bytes"].text()+" B   lag "+peer["lag_ms"].text()+" ms   skip "+peer["skip"].text());
+            auto diag=c["diagnostics"];
+            for (auto peer:diag["clients"].items(10)) {
+                out.push_back("   RTSP "+peer["mode"].text()+" fd "+peer["fd"].text()+
+                    "  Send-Q "+peer["send_bytes"].text()+" B");
+                if (peer["mode"].text()=="PLAY") {
+                    auto depth=peer["outside"].text()=="true"?(zh?"环外":"outside"):
+                        peer["frames"].text()+" fr  lag "+peer["lag_ms"].text()+" ms";
+                    out.push_back("     "+depth+"  skip "+peer["skip"].text()+"  evict "+peer["evict"].text());
+                }
+            }
+            auto k=diag["writer"]["observer"];
+            if (k.present()) {
+                out.push_back("   writer "+string(k["saved"].text()=="true"?"saved":"live")+
+                    "  reclaim "+k["count"].text()+" / "+k["pages"].text()+" pages  "+k["reclaim_ms"].text()+" ms");
+                out.push_back("     requested "+k["requested_ms"].text()+" ms  positive "+k["positive"].text()+
+                    "/"+k["decisions"].text()+"  unpaired "+k["unpaired"].text());
+                out.push_back("     first reclaim / positive age "+k["first_reclaim_age_ms"].text()+
+                    " / "+k["first_positive_age_ms"].text()+" ms");
+            }
             out.push_back(string(zh?"队列 ":"Queue ")+f["queue_bytes"].text()+" B   "+
                 (zh?"剩余 ":"Free ")+f["free_mb"].text()+" MiB   "+(zh?"归还失败 ":"Return errors ")+
                 f["return_failures"].text());
         }
     } else camera.points.clear();
+    auto tcp=s["tcp"];
+    if (tcp.present()) {
+        out.push_back("TCP  "+tcp["status"].text());
+        for (auto r:tcp["items"].items()) {
+            auto index=r["client_index"];
+            out.push_back("   #"+r["id"].text()+" "+r["family"].text()+
+                (index.present()?" RTSP["+index.text()+"]":"")+" "+r["source"].text()+
+                " "+r["state"].text()+"  Send-Q "+r["send_bytes"].text()+" B");
+            if (r["source"].text()=="proc+inet_diag") {
+                out.push_back("     RTT "+r["rtt_ms"].text()+" ms  cwnd "+r["cwnd_segments"].text()+
+                    " seg  notsent "+r["notsent_bytes"].text()+" B");
+                out.push_back("     retrans "+r["retrans_total"].text()+" (delta "+r["retrans_delta"].text()+
+                    ", "+r["retrans_s"].text()+"/s)  rwnd-limited +"+r["rwnd_delta_us"].text()+" us");
+            }
+        }
+    }
     auto o=s["observer"];
     if (o.present()) {
         auto wall=o["wall_us"];

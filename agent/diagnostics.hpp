@@ -26,5 +26,10 @@ struct Writer {
 static_assert(sizeof(Preview)==512 && sizeof(Writer)==288,"v1 layout mismatch");
 using Queues=std::map<string,uint64_t>;
 void queues(std::istream&,Queues&);
-string collect(int recorder,int owner);
+// Private join, valid for this sample only. Never serialize socket or stream identifiers.
+struct Links {
+    struct Peer { string socket; uint32_t stream; int play; size_t index; };
+    std::map<std::pair<int,int>,Peer> peers;
+};
+string collect(int recorder,int owner,Links* links=nullptr);
 } // namespace edge::diagnostics

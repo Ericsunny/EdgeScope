@@ -16,6 +16,7 @@ const icons = {
 const icon = k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="'+icons[k]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
 const finite=Number.isFinite
+const integer=n=>format(n,0)
 const format=(x,n=1,unit='')=>finite(x) ? x.toFixed(n)+unit : '—'
 const pct=v=>format(v,1,'%')
 const mhz=v=>format(v,0,' MHz')
@@ -303,7 +304,7 @@ function hardware(l,r) {
 
 let detail=null
 const labels={threads:'线程调度',switches:'切换次数',io:'进程 I/O 速率',fd:'描述符与 DMA-BUF',
-  pss:'PSS',devices:'设备统计',clients:'预览连接与写入',gpu:'GPU busy',bsp:'BSP'}
+  pss:'PSS',devices:'设备统计',clients:'预览连接与写入',tcp:'TCP 连接',gpu:'GPU busy',bsp:'BSP'}
 function renderDetail(){
   $('detailPanel').hidden=!detail
   if(!detail) return
@@ -366,7 +367,9 @@ function renderTiming(){
   facts('apiTimes',[['RKNN run',ms(r?.run_ms)],['RKNN get',ms(r?.get_ms)],
     [T('后处理耗时'),ms(r?.post_ms)],[T('其余耗时'),ms(r?.other_ms)]])
   facts('waitTimes',[[T('预处理至结果'),ms(r?.detect_ms)],[T('推理与后处理'),ms(r?.infer_ms)],
-    [T('NPU 阻塞等待'),ms(r?.wait_ms)],[T('后处理 CPU 估算'),ms(r?.post_cpu_ms)]])
+    [T('NPU 阻塞等待'),ms(r?.wait_ms)],[T('等待配对调用'),integer(r?.wait_calls)],
+    [T('run 阻塞'),ms(r?.run_wait_ms)],[T('get 阻塞'),ms(r?.get_wait_ms)],
+    [T('预处理至结果最大值'),ms(r?.detect_max_ms)],[T('后处理 CPU 估算'),ms(r?.post_cpu_ms)]])
   facts('jobTimes',[[T('成功调用'),r?.calls??'—'],[T('RGA 全设备忙碌估算'),pct(r?.rga)],
     [T('配对任务'),r?.jobs??'—']])
 }
@@ -383,7 +386,7 @@ function renderDiagnostics(d) {
   $('diagnostics').hidden=!d
   if(!d) return
   const w=d.writer??{},o=w.observer
-  const ms=n=>format(n,2,' ms'), integer=n=>format(n,0)
+  const ms=n=>format(n,2,' ms')
   const pair=(a,b)=>integer(a)+' / '+integer(b)
   const phases=[T('空闲'),T('写入中'),T('排空中'),T('已排空'),T('写入失败')]
   put('writePhase',(phases[w.phase]??T('写入统计不可用'))+(w.tid?' · TID '+w.tid:''))
@@ -397,13 +400,40 @@ function renderDiagnostics(d) {
   facts('memRows',[[T('内核观测'),!o?(w.phase===0?'—':T('不可用')):o.saved?T('已保存'):T('实时')],
     [T('回收次数 / 页数'),pair(o?.count,o?.pages)],[T('累计回收'),ms(o?.reclaim_ms)],
     [T('最长回收'),ms(o?.max_ms)],[T('当前回收'),ms(o?.active_ms)],
-    [T('正值 / 限速判断'),pair(o?.positive,o?.decisions)]])
-  table('clients',['FD','RTSP',T('滞后帧'),T('滞后时间'),T('跳过'),T('淘汰'),'TCP Send-Q'],
-    (d.clients??[]).map(x=>[x.fd,x.mode==='changed'?T('连接已变化'):x.mode,
+    [T('正值 / 限速判断'),pair(o?.positive,o?.decisions)],
+    [T('限速请求合计'),ms(o?.requested_ms)],[T('未配对回收'),integer(o?.unpaired)],
+    [T('距首次回收'),ms(o?.first_reclaim_age_ms)],[T('距首次正值请求'),ms(o?.first_positive_age_ms)]])
+  table('clients',['#','FD','RTSP',T('滞后帧'),T('滞后时间'),T('跳过'),T('淘汰'),'TCP Send-Q'],
+    (d.clients??[]).map((x,index)=>['['+index+']',x.fd,x.mode==='changed'?T('连接已变化'):x.mode,
       x.outside?T('已越界'):integer(x.frames),ms(x.lag),integer(x.skip),integer(x.evict),
       format(x.send,0,' B')]),d.clients?T('当前没有 RTSP 客户端'):T('客户端详情不可用'))
 }
 
+function renderTcp(tcp){
+  const history=!!tcp || (detail?.allowed?.includes('tcp') && windowRows().some(p=>p.tcp))
+  if(!history && $('tcpPanel').hidden) return
+  $('tcpPanel').hidden=!history
+  $('tcpExport').disabled=!history
+  if(!tcp) $('tcpRows').replaceChildren()
+  put('tcpNote',tcp?tcp.status+' · '+T('连接编号仅本次有效，受限时间为窗口增量。'):T('采集已结束，可导出当前时间范围内的记录。'))
+  if(!tcp) return
+  table('tcpRows',['ID','RTSP','IP',T('来源'),T('状态'),'Send-Q (B)','RTT (ms)','cwnd (seg)',
+    'notsent (B)',T('累计重传'),T('重传增量'),T('重传段/秒'),T('接收窗口受限 (µs)')],
+    tcp.items.map(t=>[t.id,finite(t.client_index)?'['+t.client_index+']':'—',t.family,t.source,t.state,
+      integer(t.send_bytes),format(t.rtt_ms,3),integer(t.cwnd_segments),integer(t.notsent_bytes),
+      integer(t.retrans_total),integer(t.retrans_delta),format(t.retrans_s,3),integer(t.rwnd_delta_us)]),
+    T('没有可显示的连接'))
+}
+$('tcpExport').onclick=()=>{
+  const lines=windowRows().filter(p=>p.tcp).map(p=>JSON.stringify({session:p.session,seq:p.seq,...p.tcp}))
+  if(!lines.length) return
+  const link=element('a')
+  const url=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'application/x-ndjson'}))
+  link.href=url
+  link.download='edgescope-tcp-'+Date.now()+'.ndjson'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
 function renderStorage(c) {
   const s=c.storage
   const level=s?.level??'unknown'
@@ -542,7 +572,7 @@ function observer(s,impact){
   put('directCost','PID '+o.pid+' · CPU '+format(o.cpu_pct,3,'%')+' · RSS '+format(o.rss_kib/1024,2,' MiB')+
     ' · HWM '+format(o.hwm_kib/1024,2,' MiB')+' · '+format(o.interval_ms,0,' ms')+
     ' · '+T('超期次数')+' '+o.overruns+' · '+format(o.previous_bytes,0,' B'))
-  put('stageCost','Linux / SoC / BSP / Camera (µs)   '+['linux','chip','bsp','camera'].map(k=>format(us[k],0)).join(' / '))
+  put('stageCost','Linux / SoC / BSP / Camera / TCP (µs)   '+['linux','chip','bsp','camera','tcp'].map(k=>format(us[k],0)).join(' / '))
   const note={invalid:'负载变化或缺测，不能比较',pending:'建立对照中',during:'采集中',recovering:'恢复观察中',complete:'窗口结束'}
   put('compareNote',impact?impact.selection+' · '+T(note[impact.state]):T('开启详情后对照业务变化'))
   const holder=$('impact')
@@ -577,6 +607,7 @@ function render() {
   $('export').disabled=!data.rows.length
   renderTiming()
   observer(s,latest?.impact)
+  renderTcp(s?latest?.tcp:null)
   if(section==='tasks') displayTasks(l,false,s?.mono_ms)
   else if(section==='hardware') hardware(l,r)
   else overview(l,r,s?latest:null)
@@ -604,7 +635,7 @@ $('export').onclick=()=>{
   let headers='time_utc,session,seq,mono_ms,cpu_pct,memory_pct,npu_peak_pct,temp_max_c,rx_KiB_s,tx_KiB_s,read_KiB_s,write_KiB_s'
   const data=windowRows(), camera=data.some(p=>p.camera)
   if(camera) headers+=',main_fps,accepted_hz,age_ms,ready_ms,lag_ms,queue_bytes,stale,gaps,encoder_failures,return_failures,result_source_ns,result_ready_ns,result_accept_ns,storage_level,audit_age_s,invalid_receipts,invalid_media,failed_receipts,delivery_holds,orphan_groups,delivery_conflicts'
-  const probes=data.some(p=>p.timing)?['calls','run_ms','get_ms','post_ms','post_cpu_ms','detect_ms','infer_ms','other_ms','wait_ms','rga','jobs']:[]
+  const probes=data.some(p=>p.timing)?['calls','run_ms','get_ms','post_ms','post_cpu_ms','detect_ms','infer_ms','other_ms','wait_ms','rga','jobs','run_wait_ms','get_wait_ms','wait_calls','detect_max_ms']:[]
   if(probes.length) headers+=','+probes.map(k=>'probe_'+k).join(',')
   const csv=[headers,...data.map(p=>{
     const c=p.camera??{}

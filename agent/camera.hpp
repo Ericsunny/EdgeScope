@@ -2,6 +2,7 @@
 #include "files.hpp"
 #include <cstddef>
 
+namespace edge::diagnostics { struct Links; }
 namespace edge::camera {
 // Local little-endian LP64 prefixes. Check the negotiated length before use.
 struct Frame {
@@ -58,5 +59,5 @@ public:
     bool sample(const Snapshot&,bool force=false,bool adaptive=true);
 };
 string encode(const Snapshot&,uint64_t now,bool detail=false);
-string collect(const Options&,DetailDemand&);
+string collect(const Options&,DetailDemand&,diagnostics::Links* links=nullptr);
 }

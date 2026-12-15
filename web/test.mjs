@@ -17,6 +17,36 @@ test('camera details are automatic by default and can be forced on native source
   assert.throws(()=>run({cameraDetail:true,camera:undefined}),/cameraDetail/)
 })
 
+test('TCP detail is opt-in, scoped to this sample and strips socket metadata',()=>{
+  assert.throws(()=>make({...device,modules:['tcp']}))
+  const profile=make({...device,modules:['tcp'],target:{pid:7}}).get('test')
+  const r=new Relay(profile,child)
+  const send=(n,modules='tcp',offset=0)=>{
+    const input=sample(n)
+    const tcp={schema:'edgescope-tcp/1',status:'ok',mono_ms:input.mono_ms+offset,items:[
+      {id:1,state:'ok',family:'IPv4',source:'proc+inet_diag',send_bytes:0,client_index:0,
+       retrans_delta:5,retrans_s:2.5,peer:'private',inode:123},
+      {id:2,state:'unsupported',family:'IPv6',source:'proc',send_bytes:4500,rtt_ms:null}
+    ]}
+    r.sample(JSON.stringify({...input,modules,tcp}),'test')
+    assert.equal(r.latest.tcp,undefined)
+    return r.history.at(-1).tcp
+  }
+  try {
+    assert.equal(send(1),undefined)
+    r.selection=['tcp']
+    const entry=send(2)
+    assert.equal(entry.items[0].send_bytes,0)
+    assert.equal(entry.items[0].retrans_s,2.5)
+    assert.equal(entry.items[0].peer,undefined)
+    assert.equal(entry.items[0].inode,undefined)
+    assert.equal(entry.items[1].rtt_ms,null)
+    assert.equal(send(3,'tcp',1),undefined)
+    assert.equal(send(4,''),undefined)
+    assert.equal(r.selection,null)
+  } finally { r.stop() }
+})
+
 test('fdDetail is a targeted opt-in',()=>{
   const run=o=>profiles({devices:[{...device,target:{pid:2},...o}]}).get('test').run.at(-1)
   assert.doesNotMatch(run({}),/--fd-detail/)
@@ -258,7 +288,8 @@ test('the documented native example names one camera unit and exposes both label
   assert.equal(d.camera,undefined)
   assert.ok(d.label && d.labelEn)
   assert.equal(config.redirectS22,true)
-  assert.match(d.run.at(-1),/--unit example\.service --camera --camera-detail$/)
+  assert.match(d.run.at(-1),/--unit example\.service --camera$/)
+  assert.deepEqual(d.allowed,['clients','tcp'])
   assert.match(d.timing.at(-1),/--camera-unit example\.service --seconds 60 --pipe$/)
 })
 

@@ -42,7 +42,7 @@
 
 ### 加速器计时
 
-自动定位相机工作进程计时必须确认连接列表为空。P34b 可在 `modules` 中允许 `clients`，单选该项，先积累基线再开启计时。详情时长需覆盖挂载和恢复，提前到期会撤销计时。也可按示例把 `"cameraDetail": true` 与 `timing` 同级配置，此时不设置模块白名单。日常监控可省略这两项。旧采集器已有详情，不传 `cameraDetail`。[P34b 实板验证与开销](../docs/active-validation.md) · [设备发现和紧凑传输](../docs/guide.md#discovery-and-compact-streams--设备发现和紧凑传输)
+自动定位相机工作进程计时必须确认连接列表为空。P34b 可在 `modules` 中允许 `clients`，单选该项，先积累基线再开启计时。详情时长需覆盖挂载和恢复，提前到期会撤销计时。[P36 示例](camera.example.json)允许手动选 `clients` 和 `tcp`，默认两项均关闭。`tcp` 读取所选目标的已建立连接，和 `clients` 同开时可关联相机预览。TCP 导出按会话和单调时钟分行，详情结束后只保留时间范围内的历史。开启主动计时前先停 TCP，仅选 `clients`。需要兼容旧配置时可把 `"cameraDetail": true` 与 `timing` 同级配置，此时不设置模块白名单。日常监控可省略这两项。旧采集器已有详情，不传 `cameraDetail`。[P34b 实板验证与开销](../docs/active-validation.md) · [设备发现和紧凑传输](../docs/guide.md#discovery-and-compact-streams--设备发现和紧凑传输)
 
 配置 `timing` 后可手动启动计时。每次会话临时增加一个计时进程和一条 SSH 连接。需要 tracefs 访问权限和匹配的函数符号。网关不会自动提权。[探针范围与清理](../docs/migration.md#p11)
 

@@ -1,0 +1,3 @@
+open source=10159 trigger=10160 pre_seq=10065 monotonic=12136043550794
+end seq=10290 reason=target_left model_post_ns=2000952421
+line 122: feof(index) && fgetc(video)==EOF && feof(video) && count==226 && matches==91, errno=0

@@ -1,5 +1,7 @@
 # Replacement gates · 替换验收
 
+> [2026-12-15 · P35 deployment / 正式切换](improvement/p35-deployment.md) · The tested board now uses P35 for the terminal and native gateway. Earlier acceptance results below describe their original builds. 受测设备已切换到 P35。下文保留各轮当时的安装状态和测试条件。
+
 **Current deployment** · EdgeScope serves the dashboard on the tested RK3568. The [board handoff](#board-handoff) records the final decision. P09–P13 below describe earlier checks and the limits known at each stage.
 
 **当前部署** · 受测 RK3568 已使用 EdgeScope 网页看板。最终切换依据见[实板验收](#board-handoff)。以下 P09–P13 为历史阶段记录，保留各阶段当时的验收边界。

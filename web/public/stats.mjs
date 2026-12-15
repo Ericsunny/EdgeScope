@@ -12,6 +12,8 @@ export const fields={
   isp_main_fps:'主路采集 · fps',isp_side_fps:'副路采集 · fps',
   probe_run_ms:'RKNN run · ms',probe_get_ms:'RKNN get · ms',probe_post_ms:'Post · ms',
   probe_wait_ms:'NPU wait · ms',probe_post_cpu_ms:'CPU post · ms',rga_pct:'RGA · %',
+  probe_run_wait_ms:'Run wait · ms',probe_get_wait_ms:'Get wait · ms',
+  probe_wait_calls:'Paired waits',probe_detect_max_ms:'Max detect · ms',
   probe_detect_ms:'Detect · ms',probe_infer_ms:'Inference · ms',probe_other_ms:'Other · ms',
   running_ms:'在核区间 · ms',offcpu_ms:'离核区间 · ms'
 }

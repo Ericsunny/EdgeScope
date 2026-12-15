@@ -3,7 +3,7 @@
 #include <set>
 
 namespace edge {
-inline constexpr auto available_modules="threads,switches,io,fd,pss,devices,clients,gpu,bsp";
+inline constexpr auto available_modules="threads,switches,io,fd,pss,devices,clients,tcp,gpu,bsp";
 
 inline Options detailed(Options opt) {
     std::set<string> seen;
@@ -17,6 +17,7 @@ inline Options detailed(Options opt) {
         else if (name=="bsp") opt.bsp=true;
         else if (name=="clients" && opt.camera) opt.camera_detail=true;
         else if (opt.selector.empty()) throw std::invalid_argument("check module name, camera and target");
+        else if (name=="tcp") opt.tcp=true;
         else if (name=="threads") opt.threads=true;
         else if (name=="switches") opt.switches=true;
         else if (name=="io") opt.io=true;

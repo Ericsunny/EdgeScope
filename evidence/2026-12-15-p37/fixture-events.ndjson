@@ -1,0 +1,12 @@
+{"index":1,"us":0,"dir":0,"event":{"window_bytes":1000}}
+{"index":2,"us":1000,"dir":1,"event":{"ack_high":1,"window_bytes":1200}}
+{"index":3,"us":2000,"dir":0,"event":{"ack_high":1,"window_bytes":6400}}
+{"index":4,"us":3000,"dir":1,"event":{"ack_high":1,"window_bytes":4800}}
+{"index":5,"us":4000,"dir":0,"event":{"ack_high":33,"window_bytes":8000,"window_change":1600}}
+{"index":6,"us":5000,"dir":1,"event":{"unseen":[33,65],"ack_high":1,"window_bytes":4800}}
+{"index":7,"us":6000,"dir":0,"event":{"sack_gap":true,"ack_high":33,"window_bytes":6400,"window_change":-1600}}
+{"index":8,"us":7000,"dir":1,"event":{"late_bytes":32,"ack_high":1,"window_bytes":4800}}
+{"index":9,"us":8000,"dir":1,"event":{"overlap_bytes":32,"repeat_intervals":[[33,65]],"ack_high":1,"window_bytes":4800}}
+{"index":10,"us":9000,"dir":0,"event":{"ack_high":97,"window_bytes":0,"window_change":-6400,"zero_window":true}}
+{"index":11,"us":10000,"dir":0,"event":{"ack_high":97,"window_bytes":1024,"window_change":1024,"window_reopened":true}}
+{"schema":"edgescope-packet-report/1","reason":"closed","records":11,"incomplete":0,"drops":null,"events":{"handshake":true,"repeat_bytes":32,"unseen_ranges":1,"late_ranges":1,"sack_gaps":1,"zero_events":1,"reopened":1,"duplicate_records":0,"behind_clock_records":0,"network_loss":null},"quality":"unknown"}

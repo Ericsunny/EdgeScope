@@ -1,0 +1,11 @@
+{
+  "render_pixels": [
+    400,
+    224
+  ],
+  "receiver_buf": 65536,
+  "direction": "normal",
+  "window_s": 69,
+  "warmup_s": 6,
+  "start": 182015.7790432
+}

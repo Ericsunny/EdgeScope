@@ -15,11 +15,12 @@ struct Window {
     struct Totals {
         unsigned count=0, jobs=0, waited=0;
         double run=0, get=0, post=0, cpu=0, infer=0, detect=0, wait=0, busy=0;
+        double runWait=0, getWait=0, maxDetect=0;
         bool loss=false;
     } sum;
     enum Phase {idle, prep, infer, running, ran, getting, post, release} phase=idle;
     double first=0, begin=0, start=0, last=0, run=0, get=0, wall=0;
-    double away=-1, sleep=-1, blocked=0, wait=0, job=-1;
+    double away=-1, sleep=-1, blocked=0, wait=0, runWait=0, job=-1;
     bool submit=false,submitted=false,paired=true;
 
     void lost() {
@@ -50,7 +51,14 @@ struct Window {
             return;
         }
         if (has("sched_wakeup:")) {
-            if (submit && sleep>=0 && t>=sleep && has("pid="+id+" ")) wait+=t-sleep;
+            if (!has("pid="+id+" ")) return;
+            if (submit && sleep>=0) {
+                if (t<sleep) paired=false;
+                else {
+                    wait+=t-sleep;
+                    if (phase==running) runWait+=t-sleep;
+                }
+            }
             sleep=-1;
             return;
         }
@@ -61,6 +69,7 @@ struct Window {
             return;
         }
         if (has("sys_exit:") || has("sys_ioctl ->") || has("sys_exit_ioctl:")) {
+            if (sleep>=0) paired=false;
             sleep=-1;submit=false;return;
         }
         // RK3568 can report more than one DMA flush per job. Only the
@@ -69,22 +78,30 @@ struct Window {
         if (s.compare(0,3,"es_")!=0 && !has(":es_")) return;
         const bool ok=has("result=0 ") || s.substr(s.size()>8?s.size()-8:0)=="result=0";
         if (has("es_prep:")) {
-            phase=prep;first=t;blocked=wait=0;submit=submitted=false;sleep=away=-1;
+            phase=prep;first=t;blocked=runWait=wait=0;submit=submitted=false;sleep=away=-1;
             paired=true;
         } else if (t<last || t-first>2000) phase=idle;
         else if (phase==prep && has("es_infer:")) {phase=infer;begin=t;}
         else if (phase==infer && has("es_run:")) {phase=running;start=t;}
         else if (phase==running && has("es_ran:") && ok) {
+            if (sleep>=0) paired=false;
             phase=ran;run=t-start;submit=false;sleep=-1;
         } else if (phase==ran && has("es_get:")) {phase=getting;start=t;}
         else if (phase==getting && has("es_got:") && ok) {
+            if (sleep>=0) paired=false;
             phase=post;get=t-start;start=t;submit=false;sleep=-1;
         } else if (phase==post && has("es_release:")) {phase=release;wall=t-start;}
-        else if (phase==release && has("es_end:") && ok && blocked<=wall && wait<=run+get) {
+        else if (phase==release && has("es_end:") && ok && blocked<=wall) {
             ++sum.count;
             sum.run+=run;sum.get+=get;sum.post+=wall;sum.cpu+=wall-blocked;
             sum.infer+=t-begin;sum.detect+=t-first;
-            if (driver && submitted && paired) {sum.wait+=wait;++sum.waited;}
+            sum.maxDetect=std::max(sum.maxDetect,t-first);
+            if (scheduler && driver && submitted && paired && runWait<=run && wait-runWait<=get) {
+                sum.wait+=wait;
+                sum.runWait+=runWait;
+                sum.getWait+=wait-runWait;
+                ++sum.waited;
+            }
             phase=idle;
         } else phase=idle;
         last=t;
@@ -122,7 +139,14 @@ struct Window {
         mean("run_ms",sum.run);mean("get_ms",sum.get);mean("post_ms",sum.post);
         mean("other_ms",std::max(0.,sum.infer-sum.run-sum.get-sum.post));
         mean("post_cpu_ms",sum.cpu,scheduler);
-        o.add("wait_ms",sum.waited && !sum.loss?number(sum.wait/sum.waited):"null");
+        o.add("detect_max_ms",sum.count && !sum.loss?number(sum.maxDetect):"null");
+        o.add("wait_calls",scheduler && driver && !sum.loss?std::to_string(sum.waited):"null");
+        auto waited=[&](const char* key,double value){
+            o.add(key,sum.waited && !sum.loss?number(value/sum.waited):"null");
+        };
+        waited("wait_ms",sum.wait);
+        waited("run_wait_ms",sum.runWait);
+        waited("get_wait_ms",sum.getWait);
         o.add("rga",rga&&!sum.loss&&elapsed>0&&sum.busy<=elapsed?number(100*sum.busy/elapsed):"null");
         o.add("jobs",rga&&!sum.loss?std::to_string(sum.jobs):"null");
         sum={};

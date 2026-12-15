@@ -1,0 +1,19 @@
+{
+  "status": "stable",
+  "verified": "2026-12-15",
+  "edge_version": "p38-072d11b-r1",
+  "camera_version": "s26-ssrc-r1",
+  "kernel": "4.19.232 #68",
+  "service": "entrance30.service",
+  "release_manifest": "../2026-12-15-p38-release/installed.sha256",
+  "manifest_sha256": "d84f8aeea7d47aa60b9d739f5ffe68e0768847ae650fb5b957a52a26661ebf5b",
+  "release_source_sha256": "072d11b0619e8b37220cf5e499c25d7fda39c73698460b457a5925a0fe2c9905",
+  "agent": "d4450de2d3340ebd157b2fb69977fd5b8408ec7a0a09937f95e2702dd271b9de",
+  "default_modules": [],
+  "auto_load_tcp_diag": false,
+  "auto_capture": false,
+  "auto_timeline": false,
+  "rollback_agent": "p36-d4450de-r1",
+  "rollback_camera": "s26",
+  "field_report": "summary.json"
+}

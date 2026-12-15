@@ -57,7 +57,7 @@ function detail(data,previous,dt){
   const o=w.observer
   if(o && count(o.count)){
     const stats=writer.observer={saved:o.saved===true}
-    for(const k of ['count','reclaim_ms','max_ms','active_ms','pages','positive','decisions','requested_ms','unpaired','memcg'])
+    for(const k of ['count','reclaim_ms','max_ms','active_ms','pages','positive','decisions','requested_ms','first_reclaim_age_ms','first_positive_age_ms','unpaired','memcg'])
       stats[k]=round(o[k])
   }
   return {clients,writer}
@@ -133,7 +133,7 @@ export class Camera {
         continuous?timeMs(s.now_ns)/1000-this.last.nowMs/1000:0)
       const probe=s.host?.probe
       const timing=probe?.attached && probe.left>0 ? Object.fromEntries(
-        ['run_ms','get_ms','post_ms','wait_ms','post_cpu_ms','rga','jobs','calls','detect_ms','infer_ms','other_ms']
+        ['run_ms','get_ms','post_ms','wait_ms','run_wait_ms','get_wait_ms','wait_calls','detect_max_ms','post_cpu_ms','rga','jobs','calls','detect_ms','infer_ms','other_ms']
           .map(k=>[k,round(probe[k])])) : null
       const storage=storageAlert(s,volume?f.volume_state:null,
         this.last.key===key?this.last.storage:null)

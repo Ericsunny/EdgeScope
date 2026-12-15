@@ -136,7 +136,7 @@ bool DetailDemand::sample(const Snapshot& s,bool force,bool adaptive){
 }
 
 namespace {
-string serialize(const Snapshot& s,uint64_t now,bool detail,const V2Metrics* v2){
+string serialize(const Snapshot& s,uint64_t now,bool detail,const V2Metrics* v2,diagnostics::Links* links=nullptr){
     // Integer conversion is lossless even above 2^53. Only the native
     // EdgeScope envelope quotes timestamps for JavaScript clients.
     auto stamp=[v2](uint64_t n){
@@ -207,7 +207,7 @@ string serialize(const Snapshot& s,uint64_t now,bool detail,const V2Metrics* v2)
     for (auto n:p.reject) rejected.add(std::to_string(n));
     f.add("reject",rejected.str());
     root.add("frame",f.str());
-    if (!v2) root.add("diagnostics",detail ? diagnostics::collect(s.recorder,s.owner) : "null");
+    if (!v2) root.add("diagnostics",detail ? diagnostics::collect(s.recorder,s.owner,links) : "null");
     return root.str();
 }
 } // namespace
@@ -221,7 +221,7 @@ string encode_v2(const Snapshot& s,uint64_t now,const V2Metrics& metrics){
     return serialize(s,now,false,&metrics);
 }
 
-string collect(const Options& opt,DetailDemand& demand){
+string collect(const Options& opt,DetailDemand& demand,diagnostics::Links* links){
     const string missing="{\"unavailable\":true}";
     const int id=find_owner(opt,Files{});
     if (!id) return missing;
@@ -231,7 +231,7 @@ string collect(const Options& opt,DetailDemand& demand){
         if (status==Status::absent) continue;
         const auto now=monotonic_ns();
         if (status!=Status::received || !valid(s,id,now)) return missing;
-        return encode(s,now,demand.sample(s,opt.camera_detail,!opt.basic));
+        return serialize(s,now,demand.sample(s,opt.camera_detail,!opt.basic),nullptr,links);
     }
     return missing;
 }

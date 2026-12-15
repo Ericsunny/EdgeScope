@@ -1,0 +1,13 @@
+{"schema":"edgescope-packets/1","side":"player","clock":"relative_us"}
+{"us":0,"dir":0,"seq":0,"ack":null,"flags":2,"len":0,"win":1000,"ws":3,"ts":false,"sack":[]}
+{"us":1000,"dir":1,"seq":0,"ack":1,"flags":18,"len":0,"win":1200,"ws":2,"ts":false,"sack":[]}
+{"us":2000,"dir":0,"seq":1,"ack":1,"flags":16,"len":0,"win":800,"ws":null,"ts":false,"sack":[]}
+{"us":3000,"dir":1,"seq":1,"ack":1,"flags":16,"len":32,"win":1200,"ws":null,"ts":true,"sack":[]}
+{"us":4000,"dir":0,"seq":1,"ack":33,"flags":16,"len":0,"win":1000,"ws":null,"ts":false,"sack":[]}
+{"us":5000,"dir":1,"seq":65,"ack":1,"flags":16,"len":32,"win":1200,"ws":null,"ts":false,"sack":[]}
+{"us":6000,"dir":0,"seq":1,"ack":33,"flags":16,"len":0,"win":800,"ws":null,"ts":false,"sack":[[65,97]]}
+{"us":7000,"dir":1,"seq":33,"ack":1,"flags":16,"len":32,"win":1200,"ws":null,"ts":false,"sack":[]}
+{"us":8000,"dir":1,"seq":33,"ack":1,"flags":16,"len":32,"win":1200,"ws":null,"ts":false,"sack":[]}
+{"us":9000,"dir":0,"seq":1,"ack":97,"flags":16,"len":0,"win":0,"ws":null,"ts":false,"sack":[]}
+{"us":10000,"dir":0,"seq":1,"ack":97,"flags":16,"len":0,"win":128,"ws":null,"ts":false,"sack":[]}
+{"end":"closed","count":11,"wire_bytes":0,"incomplete":0,"drops":null,"if_drops":null,"elapsed_ms":11}

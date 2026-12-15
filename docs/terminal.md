@@ -1,5 +1,7 @@
 # One collector, two views / 统一采集与双端显示
 
+> [2026-12-15 · P35 deployment / 正式切换](improvement/p35-deployment.md) · The tested board now uses P35 for the terminal and native gateway. Earlier acceptance results below describe their original builds. 受测设备已切换到 P35。下文保留各轮当时的安装状态和测试条件。
+
 P29–P34 · Acceptance plan / 分阶段判据
 
 | Stage / 阶段 | Gate before publishing / 推送前验收 |
@@ -76,6 +78,9 @@ Opt in on both sides with `edgescope watch --share` and `"share":true`. Same exe
 ## P34a · Passive compatibility / 被动兼容入口
 
 * `edgescope camera --basic --interval 1 --count 3` provides a passive terminal view. The default target is `entrance30.service`, override with `--unit`. The same executable may be invoked as `rkcammon` in an **isolated directory**. This project does not install that alias. For live ISP path sequences and socket queues select `devices,clients` in watch.
+* P36. `edgescope watch --unit entrance30.service --camera --modules clients,tcp --duration 10` shows preview and transport separately. Select just `tcp` with a process or service target for generic Linux. `--full` never enables it. For machine-readable records omit `watch`. The optional socket diagnostics interface adds TCP_INFO fields. A missing interface leaves Send-Q available. No module installation, packet capture or automatic timing is performed.
+* P36 可单开 `tcp` 或与 `clients` 组合。按服务选择才能同时覆盖监管进程和其下的录像进程。仅选监管 PID 不会自动纳入其子进程。版本和单位见[验收记录](improvement/p36-validation.md)。
+* `edgescope camera --journal-stats` reads at most 100 recent lines from this boot once, returning ring FPS and detection hit percentage with separate ages. The log is never followed. 日志只作交叉核对，原始日志不进统计输出。
 * `edgescope camera --journal --count 10` reads at most 200 lines of this boot for the unit using journalctl. Journal messages can contain sensitive data. The status socket supplies the live rates. Journal cadence and hits per log window differ from the producer rate.
 * In P34a and P34b the two legacy paths needed an external executable. [P35](supervisor-v2.md) implements `edgescope camera --supervisor PID --count 2` as a native integer v2 stream. `--legacy` selects the passive EdgeScope panel.
 

@@ -1,5 +1,7 @@
 # EdgeScope
 
+[Board and kernel implementation guide (Chinese)](docs/board-kernel.zh-CN.md)
+
 English · [简体中文](README.zh-CN.md) · [Build and test results](https://github.com/Ericsunny/EdgeScope/actions)
 
 EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector on its own, or stream samples over SSH to a dashboard on your workstation. A separate scheduler tracer and an offline comparison tool help investigate latency.
@@ -13,6 +15,8 @@ EdgeScope monitors Linux processes and Rockchip devices. Use the C++17 collector
 [P23–P28 · Process resources, DMA-BUF, growth hints and board overhead](docs/resources.md)
 
 [P29–P34 · SSH watch, observer costs and compatibility](docs/terminal.md) · [P34b · Guarded timing and measured thread impact](docs/active-validation.md)
+
+[P35 rollout](docs/improvement/p35-deployment.md) · [Camera tool comparison](docs/improvement/rkcammon.md) · [P36 deployment](docs/improvement/p36-deployment.md) · [P38 stable release and field diagnosis](docs/improvement/p38-stable.md) · [P38 feature freeze, event delivery and preview latency](docs/improvement/p38-event-preview.md) · [P37/P38 release and rollback](docs/improvement/p38-release.md) · [P37 bounded capture](docs/improvement/p37-validation.md) · [P38 byte-to-frame analysis](docs/improvement/p38-validation.md) · [P36–P38 network diagnostics plan](docs/improvement/network-plan.md) (Chinese)
 
 GPU clock reporting stays enabled. GPU utilisation is optional because some drivers block for about 100 ms per read. Use `--gpu-busy` or set `"gpuBusy": true` in the gateway profile with a P0 or newer agent. Missing utilisation is reported as null.
 

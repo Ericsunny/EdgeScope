@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { StringDecoder } from 'node:string_decoder'
 
-export const modules=Object.freeze('threads,switches,io,fd,pss,devices,clients,gpu,bsp'.split(','))
+export const modules=Object.freeze('threads,switches,io,fd,pss,devices,clients,tcp,gpu,bsp'.split(','))
 const simple = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/
 const safePath = /^\/[A-Za-z0-9_./-]+$/
 const localAgent = fileURLToPath(new URL('../build/edgescope', import.meta.url))
@@ -319,7 +319,7 @@ export class Relay {
       if(row.schema!=='edgescope-timing/1' || !Number.isInteger(row.left) || row.left<0 ||
           row.left>60 || !Number.isSafeInteger(row.calls) || row.calls<0) throw Error('Invalid timing')
       const values={}
-      for(const key of ['setup_ms','elapsed_ms','setup_cpu_ms','helper_cpu_pct','guard_checks','child_checks','run_ms','get_ms','post_ms','post_cpu_ms','wait_ms','detect_ms','infer_ms','other_ms','rga','jobs'])
+      for(const key of ['setup_ms','elapsed_ms','setup_cpu_ms','helper_cpu_pct','guard_checks','child_checks','run_ms','get_ms','post_ms','post_cpu_ms','wait_ms','run_wait_ms','get_wait_ms','wait_calls','detect_max_ms','detect_ms','infer_ms','other_ms','rga','jobs'])
         values[key]=Number.isFinite(row[key]) && row[key]>=0?row[key]:null
       this.reading={at:Date.now(),...values,calls:row.calls,left:row.left,loss:row.loss===true}
       this.send('timing',this.timingState())
@@ -405,6 +405,26 @@ export class Relay {
       delete packet.host_ref
     }
     const p=point(packet,Date.now(),session)
+    // No endpoints, raw socket identity or free-form strings in history/exports.
+    const tcp=packet.tcp
+    delete packet.tcp
+    if(this.selection?.includes('tcp') && packet.modules===this.selection.join(',') &&
+       tcp?.schema==='edgescope-tcp/1' && tcp.mono_ms===p.mono &&
+       Array.isArray(tcp.items) && tcp.items.length<=32){
+      const keys=['client_index','send_bytes','rtt_ms','cwnd_segments','notsent_bytes',
+        'retrans_total','interval_ms','retrans_delta','retrans_s','rwnd_limited_us','rwnd_delta_us']
+      const states=['ok','short','changed','unavailable','unsupported','no_match','denied','timeout','invalid']
+      const status=['ok','limited','no_target','namespace_or_changed',...states].includes(tcp.status)?tcp.status:'invalid'
+      const items=[]
+      for(const t of tcp.items) {
+        if(!Number.isSafeInteger(t?.id) || t.id<1 || !['IPv4','IPv6'].includes(t.family) ||
+           !states.includes(t.state) || !['proc','proc+inet_diag'].includes(t.source)) continue
+        const row={id:t.id,family:t.family,state:t.state,source:t.source}
+        for(const key of keys) row[key]=Number.isFinite(t[key]) && t[key]>=0?t[key]:null
+        items.push(row)
+      }
+      p.tcp={schema:tcp.schema,mono_ms:p.mono,status:items.length===tcp.items.length?status:'invalid',items}
+    }
     if (last?.session===session && (p.seq<=last.seq || p.mono<=last.mono))
       throw Error('Non-monotonic input')
     const target=packet.linux.target

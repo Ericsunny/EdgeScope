@@ -287,6 +287,7 @@ string System::describe(const Task& p, const string& path, bool thread) {
 }
 
 string System::processes() {
+    if (opt.tcp) selected.clear();
     Object result;
     Array tasks;
     const auto& type = opt.selector;
@@ -358,6 +359,7 @@ string System::processes() {
         item.add("process",process);
         item.add("threads",children.str());
         tasks.add(item.str());
+        if (opt.tcp) selected.emplace_back(p.id,p.start);
         ++count;
     }
     result.add("status",quote(type.empty() ? "disabled" : count ? "ok" : "not_found_or_denied"));

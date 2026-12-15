@@ -1,0 +1,211 @@
+{
+  "date": "2026-12-15",
+  "base": "42f5aac4b6e475401274219449fc822295114d4e",
+  "track": "p35-42f5aac-r1",
+  "before": "p34b-7e94ad0-r1",
+  "kernel": "4.19.232 #68",
+  "service": "entrance30 S26",
+  "handoff": "native v4 + supervisor v2",
+  "clock": "host date, board monotonic times only",
+  "sha256": {
+    "sourceTar": "de6fe9abbf85a8b91059b826e93fa453f647ef725ac130c5aefa3970501eb297",
+    "agent": "e136dd50d376fbc3e7f18ca4184de72558498f92679f05ef3dd440ee3bee32f8",
+    "timing": "411f6f56284f4e7bb7d865a301e2adddb1d94322bd2e19e3c5183acc8616009e",
+    "trace": "85ad0aaed5d32b16ffd01ac5dc49a9640e488b99a2c9d0e53ab19ecb86d173ec"
+  },
+  "test": {
+    "native": "pass",
+    "linuxNode": [
+      74,
+      0,
+      0
+    ],
+    "windowsNode": [
+      67,
+      0,
+      7
+    ],
+    "order": "pass fail skip",
+    "missingPID": 1,
+    "conflictingFlags": 2,
+    "oldDashboardUnsupported": 2,
+    "externalLegacyCommand": false
+  },
+  "s21": {
+    "left": "s21",
+    "right": "p35r2",
+    "paired": 16,
+    "same": 15,
+    "differences": {
+      "max_temp_mc": 1
+    },
+    "extra": [],
+    "missing": [],
+    "metrics": {
+      "samples": 16,
+      "versions": [
+        2
+      ],
+      "instances": 1,
+      "serial": [
+        2910,
+        2939
+      ],
+      "dt": 15.166391274,
+      "frameDelta": 455,
+      "driverDelta": 455,
+      "results": 227,
+      "fps": 30.000544742638557,
+      "hz": 14.967304739733962,
+      "flags": [
+        "1/0/0/0/0/0/0/0"
+      ]
+    }
+  },
+  "s26": {
+    "left": "s26",
+    "right": "p35",
+    "paired": 16,
+    "same": 0,
+    "differences": {
+      "schema_version": 16
+    },
+    "extra": [
+      "frame.cooldown",
+      "frame.throttled",
+      "frame.open_reject",
+      "blocked_ms",
+      "orphans",
+      "orphan_bytes",
+      "orphan_oldest_s"
+    ],
+    "missing": [],
+    "metrics": {
+      "samples": 16,
+      "versions": [
+        2
+      ],
+      "instances": 1,
+      "serial": [
+        2805,
+        2835
+      ],
+      "dt": 15.50032714,
+      "frameDelta": 465,
+      "driverDelta": 465,
+      "results": 233,
+      "fps": 29.999366839169824,
+      "hz": 15.031940803282943,
+      "flags": [
+        "1/0/0/0/0/0/0/0"
+      ]
+    }
+  },
+  "pairMethod": "same supervisor instance and frame.serial; same = identical lines; extra = fields only on left; flags = preroll_ready/gaps/stale/encoder_failures/return_failures/recovery_count/event/clients; dt based on complete_ns",
+  "s21Temperature": {
+    "serial": 2939,
+    "s21": 49444,
+    "p35": 50000,
+    "unit": "mC"
+  },
+  "window": {
+    "samples": 2,
+    "versions": [
+      4
+    ],
+    "instances": 1,
+    "serial": [
+      2756,
+      3788
+    ],
+    "dt": 535.590635648,
+    "frameDelta": 16068,
+    "driverDelta": 16068,
+    "results": 8034,
+    "fps": 30.00052452477938,
+    "hz": 15.00026226238969,
+    "flags": [
+      "1/0/0/0/0/0/0/0"
+    ],
+    "sentDt": 535.590634189,
+    "sentFps": 30.00052460650367,
+    "sentHz": 15.000262303251835,
+    "markers": [
+      {
+        "completed": 42823,
+        "driver_seq": 42824,
+        "accepted": 21409,
+        "sent_ns": "1442053576213",
+        "complete_ns": "1442053522546",
+        "stale": 0,
+        "gaps": 0,
+        "return_failures": 0,
+        "encoder_failures": 0,
+        "event": 0,
+        "clients": 0,
+        "opened": 0,
+        "recovery_count": 0
+      },
+      {
+        "completed": 58891,
+        "driver_seq": 58892,
+        "accepted": 29443,
+        "sent_ns": "1977644210402",
+        "complete_ns": "1977644158194",
+        "stale": 0,
+        "gaps": 0,
+        "return_failures": 0,
+        "encoder_failures": 0,
+        "event": 0,
+        "clients": 0,
+        "opened": 0,
+        "recovery_count": 0
+      }
+    ]
+  },
+  "rates": "use sentDt, sentFps and sentHz for joint window",
+  "bootReady": true,
+  "armed": "default",
+  "restarts": 0,
+  "web": {
+    "loopback": true,
+    "redirect": 302,
+    "clientsLease": 204,
+    "timingStart": 204,
+    "clientsTrials": [
+      "invalid: PID set changed",
+      "invalid: previous baseline retained",
+      "complete: 10/8/7"
+    ],
+    "timing": {
+      "reports": 11,
+      "secondsConfigured": 11,
+      "pairedCalls": 156,
+      "loss": false,
+      "impact": "complete",
+      "failed": false,
+      "probeRemainder": 0
+    }
+  },
+  "rtsp": {
+    "mode": "one normal RTSP/TCP reader, ffmpeg -xerror, null sink",
+    "decoded": 180,
+    "sendQueueBytes": [
+      0,
+      0,
+      0,
+      630,
+      0,
+      0
+    ],
+    "skip": 0,
+    "evict": 0,
+    "clientsAfter": 0
+  },
+  "scope": {
+    "event": false,
+    "reboot": false,
+    "inducedCongestion": false,
+    "boardCapture": false
+  }
+}

@@ -68,7 +68,7 @@ inline int parse_int(string_view value, int low, int high) {
 struct Options {
     int interval = 1000;
     int count = 0;
-    bool devices=false,threads=false,switches=false,io=false;
+    bool tcp=false,devices=false,threads=false,switches=false,io=false;
     string modules;
     int duration=0;
     bool share=false;
@@ -82,6 +82,7 @@ struct Options {
     bool compact = false;
     bool camera = false;
     bool supervisor_v2 = false;
+    bool journal_stats = false;
     bool bsp = false;
     bool gpu_busy = false;
     bool camera_detail = false;

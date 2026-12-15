@@ -1,4 +1,5 @@
 // A per-task perf ring owns the subscription. No global tracefs configuration.
+#include "active.hpp"
 #include "system.hpp"
 #include "pmu.hpp"
 #include <cerrno>
@@ -252,6 +253,7 @@ int main(int argc,char** argv) {
         if (argc!=5 || (string(argv[1])!="--pid" && string(argv[1])!="--tid") ||
             (string(argv[3])!="--trace-ms" && string(argv[3])!="--pmu-ms"))
             throw std::invalid_argument("usage: edgescope-trace --pid PID|--tid TID --trace-ms|--pmu-ms 100..60000");
+        edge::ActiveLease activeLease;
         const auto action=string(argv[3])=="--pmu-ms"?pmu:trace;
         return action(argv[1],parse_int(argv[2],1,2147483647),parse_int(argv[4],100,60000));
     } catch (const std::exception& e) {

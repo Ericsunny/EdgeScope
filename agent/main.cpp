@@ -1,5 +1,7 @@
 #include "core.hpp"
 #include "modules.hpp"
+#include "tcp.hpp"
+#include "journal.hpp"
 #include "cost.hpp"
 #include "compat.hpp"
 #include "share.hpp"
@@ -25,7 +27,7 @@ void stop(int) { stopping = 1; }
 
 void usage() {
     std::cout << "EdgeScope | read-only Linux metrics, NDJSON v1\n"
-              << "  camera [--unit NAME.service] [--interval SEC] [--basic] [--journal]\n"
+              << "  camera [--unit NAME.service] [--interval SEC] [--basic] [--journal | --journal-stats]\n"
               << "  camera --legacy           native passive camera panel\n"
               << "  [camera] --supervisor PID [--interval SEC] [--count N]   native v2 NDJSON\n"
               << "  watch [--lang en|zh]      live terminal or plain text\n"
@@ -158,6 +160,7 @@ int run(const Options& opt,Hub* hub) {
     bool detail=!opt.modules.empty();
     Options current=detail?detailed(opt):opt;
     auto system=std::make_unique<System>(current);
+    auto tcpSampler=current.tcp?std::make_unique<tcp::Sampler>():nullptr;
     auto until=steady_clock::now()+seconds(opt.duration);
     bool shed=false;
     Rockchip chip;
@@ -171,6 +174,7 @@ int run(const Options& opt,Hub* hub) {
         auto ms = duration_cast<milliseconds>(now.time_since_epoch()).count();
         if (detail && (shed || now>=until)) {
             detail=false;
+            tcpSampler.reset();
             current=opt;
             system=std::make_unique<System>(current);
         }
@@ -195,7 +199,7 @@ int run(const Options& opt,Hub* hub) {
             if (opt.self) cost.stage("bsp");
         }
         if (opt.camera) {
-            auto row=camera::collect(current,demand);
+            auto row=camera::collect(current,demand,tcpSampler?&tcpSampler->links:nullptr);
             if (detail) {
                 View c{row};
                 auto f=c["frame"];
@@ -205,6 +209,10 @@ int run(const Options& opt,Hub* hub) {
             }
             sample.add("camera",row);
             if (opt.self) cost.stage("camera");
+        }
+        if (tcpSampler) {
+            sample.add("tcp",tcpSampler->sample(system->selected,ms,opt.interval));
+            if (opt.self) cost.stage("tcp");
         }
         if (opt.self) sample.add("observer",cost.sample(ms));
         sample.text+='}';
@@ -236,6 +244,7 @@ int main(int argc, char** argv) {
         const bool direct=argc>1 && !std::strcmp(argv[1],"--supervisor");
         auto o=(alias || direct)?camera_cli(argc,argv,1):argc>1 && !std::strcmp(argv[1],"camera")?
             camera_cli(argc,argv,2):parse(argc,argv);
+        if (o.journal_stats) { std::cout<<journal_stats(o)<<'\n'; return 0; }
         if (o.supervisor_v2) return supervisor_stream(o);
         return o.share?subscribe(o,run,stopping):run(o,nullptr);
     }

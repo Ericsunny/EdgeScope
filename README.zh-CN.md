@@ -2,6 +2,8 @@
 
 [English](README.md) · 简体中文 · [构建与测试结果](https://github.com/Ericsunny/EdgeScope/actions)
 
+**[板端与内核源码导读](docs/board-kernel.zh-CN.md)**　从 Linux 计数、RK3568 驱动、相机事件和 TCP 连接，读到采样开销与短时调度追踪。
+
 看板和离线分析页右上角均可切换语言，偏好保存在本机浏览器。可直接进入[中文看板](http://127.0.0.1:18369/?lang=zh-CN)或[英文看板](http://127.0.0.1:18369/?lang=en)。设备配置中的 labelEn 为可选英文名称。
 
 Linux 与 Rockchip 边缘设备的轻量监测工具。常规采集在目标机运行一个 C++17 进程，按行输出 JSON。无需相机应用、厂商 SDK 或额外的内核模块。
@@ -17,6 +19,8 @@ Linux 与 Rockchip 边缘设备的轻量监测工具。常规采集在目标机�
 [P23–P28 · 进程资源、DMA-BUF、持续增长提示与实板开销](docs/resources.md)
 
 [P29–P34 · SSH 终端、观测开销与兼容](docs/terminal.md) · [P34b · 主动计时保护与线程扰动实测](docs/active-validation.md)
+
+[P35 · 正式部署与兼容核对](docs/improvement/p35-deployment.md) · [rkcammon 能力取舍](docs/improvement/rkcammon.md) · [P36 · 旧版部署](docs/improvement/p36-deployment.md) · [P38 · 当前稳定版与现场诊断](docs/improvement/p38-stable.md) · [P38 功能冻结 · 事件交付与预览延迟](docs/improvement/p38-event-preview.md) · [P37 / P38 · 正式发布与回退](docs/improvement/p38-release.md) · [P37 · 限时抓包](docs/improvement/p37-validation.md) · [P38 · 从 TCP 字节查源帧](docs/improvement/p38-validation.md) · [P36–P38 · 网络诊断计划与验收](docs/improvement/network-plan.md)
 
 保留 GPU 频率。部分驱动每次读取 GPU 利用率约阻塞 100 ms，因此默认不读该项。使用 P0 或后续采集器时可加 `--gpu-busy`，或在网关设备配置中设置 `"gpuBusy": true`。未测利用率返回 null。
 

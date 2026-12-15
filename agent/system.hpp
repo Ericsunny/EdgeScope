@@ -37,6 +37,7 @@ class System {
     string activity(const string& path,const string& key,bool thread);
     string describe(const Task& task, const string& path, bool thread);
 public:
+    std::vector<std::pair<int,uint64_t>> selected;
     explicit System(Options options, Files source = {});
     string collect(int64_t now_ms);
 };

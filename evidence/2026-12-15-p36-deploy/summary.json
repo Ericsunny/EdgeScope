@@ -1,0 +1,151 @@
+{
+  "release": "p36-d4450de-r1",
+  "fallback": "p35-42f5aac-r1",
+  "sha256": {
+    "edgescope": "d4450de2d3340ebd157b2fb69977fd5b8408ec7a0a09937f95e2702dd271b9de",
+    "edgescope-timing": "308b6d5863cebdb24fa50696d5ec8f4b656054d3193bd24ba5bf80e4d0e0a125",
+    "edgescope-trace": "9410725892d111817dcf5278c6aeb9738aeba7819563a86ccd3e3116b7e5a366",
+    "inet_diag.ko": "4211dad29d80db00995b26b80c82032f219d8c2ee25fa48f35751bf6eeca1324",
+    "tcp_diag.ko": "1bcfce8ab517c85cce3d202b5909c0764cff0f8f4837cec330d3c1398d76a3e0"
+  },
+  "v2": [
+    {
+      "phase": "s21",
+      "versions": [
+        2,
+        2
+      ],
+      "n": [
+        16,
+        16
+      ],
+      "paired": 15,
+      "exact": 0,
+      "same": 13,
+      "diff": [
+        [
+          "scanning"
+        ],
+        [
+          "scanning"
+        ]
+      ],
+      "extra": [],
+      "other": [
+        "now_ns",
+        "max_temp_mc"
+      ]
+    },
+    {
+      "phase": "s21-r2",
+      "versions": [
+        2,
+        2
+      ],
+      "n": [
+        16,
+        16
+      ],
+      "paired": 16,
+      "exact": 15,
+      "same": 16,
+      "diff": [],
+      "extra": [],
+      "other": [
+        "max_temp_mc"
+      ]
+    },
+    {
+      "phase": "s26",
+      "versions": [
+        2,
+        3
+      ],
+      "n": [
+        16,
+        16
+      ],
+      "paired": 16,
+      "exact": 0,
+      "same": 16,
+      "diff": [],
+      "extra": [
+        "blocked_ms",
+        "orphans",
+        "orphan_bytes",
+        "orphan_oldest_s",
+        "cooldown",
+        "throttled",
+        "open_reject"
+      ],
+      "other": [
+        "schema_version"
+      ]
+    }
+  ],
+  "gateway": {
+    "count": 25,
+    "modules": [
+      "",
+      "clients,tcp"
+    ],
+    "clients": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "tcp": 12,
+    "linked": 6,
+    "states": [
+      "unsupported"
+    ],
+    "end": "",
+    "healthy": true,
+    "timing": 0
+  },
+  "decoded": 180,
+  "timing": {
+    "reports": 11,
+    "calls": 156,
+    "waits": 156,
+    "lost": false,
+    "left": 0,
+    "active": false,
+    "failed": false
+  },
+  "service": {
+    "same": true,
+    "dt": 265.62979194,
+    "fps": 30.000399961914,
+    "hz": 14.998317661973319,
+    "clients": 0,
+    "health": 1,
+    "gaps": 0,
+    "stale": 0,
+    "encoder": 0,
+    "returns": 0
+  },
+  "modules_resident": false
+}

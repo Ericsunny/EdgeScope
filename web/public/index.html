@@ -62,6 +62,11 @@
         <div class="camDetails"><div id="waitRows" class="facts"></div><div id="ioRows" class="facts"></div><div id="memRows" class="facts"></div></div>
         <div id="clients" class="scroll"></div>
       </section>
+      <section class="panel" id="tcpPanel" hidden>
+        <div class="row"><h2>TCP 连接</h2><button id="tcpExport">导出 TCP NDJSON</button></div>
+        <p id="tcpNote" class="sub"></p>
+        <div id="tcpRows" class="scroll"></div>
+      </section>
       <section class="panel" id="observer" hidden>
         <div class="row"><h2>观测开销</h2><small id="compareNote"></small></div>
         <p id="directCost"></p><small id="stageCost"></small>

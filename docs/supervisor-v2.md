@@ -1,5 +1,7 @@
 # P35 · Native supervisor v2 JSON / 原生监管状态 v2 JSON
 
+> [2026-12-15 · P35 deployment / 正式切换](improvement/p35-deployment.md) · The tested board now uses P35 for the terminal and native gateway. Earlier acceptance results below describe their original builds. 受测设备已切换到 P35。下文保留各轮当时的安装状态和测试条件。
+
 [English guide](guide.md#legacy-input) · [中文指南](../web/README.md#旧版输入) · [Passive terminal / 只读终端](terminal.md) · [Paired measurements / 对照数据](supervisor-v2.json)
 
 ## Use / 使用

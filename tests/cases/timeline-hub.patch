@@ -1,0 +1,16 @@
+--- a/tools/rtsp_hub.c
++++ b/tools/rtsp_hub.c
+@@ -1294,3 +1294,4 @@
+ 			memcpy(c->sbuf, p->data, (size_t)flen);
++			timeline_take(slot, p->seq, p->tag, c->ssrc, c->evicted, c->skip_frames);
+ 		}
+ 		pthread_mutex_unlock(&g_pkb_lock);
+@@ -1301,2 +1302,3 @@
+ 		rc = rtsp_send_frame(c, c->sbuf, flen, fkey, fts, &dg);
++		if (rc == RTSP_TX_OK) timeline_sent(fts, seq0, c->seq);
+ 		if (rc != RTSP_TX_OK) {
+@@ -1758,3 +1760,4 @@
+ 	g_pkb_next_tag = tag + 1;
++	timeline_enter(seq);
+ 	g_pkb_bytes += (unsigned long)len - ev_bytes;
+ 	g_pkb_in++;

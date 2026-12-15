@@ -117,3 +117,35 @@ A passive comparison reproduced a scanner fork invalidating the worker lookup. T
 P34b delegated two compatibility commands to an installed monitor. P35 reads the v2 socket, pins its first instance and emits exact integer tokens. The legacy panel now renders locally. Linux fixtures and process tracing verified independence. Two independent passive readers returned 16 identical lines on RK3568. The v2 adapter cannot show v4 archive health. Service and gateway installations stayed unchanged.
 
 P34b 有两个入口转交旧程序。P35 直读 v2 套接字，绑定首个实例，按整数输出，兼容面板也由本程序渲染。Linux 模拟发布端和进程调用记录确认独立运行。实板两路被动读取得到 16 条完全一致的记录。v2 缺少 v4 归档健康信息。未变更正式服务和网关。
+
+## P35 deployment · 2026-12-15
+
+The tested RK3568 now uses P35 for terminal access and the native gateway profile. S21 v2 matched on all 16 business snapshots. One independent temperature reading differed. S26's bundled reader emits v3. See the [deployment log](improvement/worklog.md) and [measurement record](../evidence/2026-12-15-p35/summary.json).
+
+已切换板端命令和本机原生网关。535.591 秒内主路完成 16068 帧，接受 8034 次检测，重启、驱动缺口、超龄、编码与归还错误均无新增。[兼容边界](improvement/p35-deployment.md) · [旧工具取舍](improvement/rkcammon.md) · [分阶段计划](improvement/network-plan.md)
+
+## P36 candidate · 2026-12-15
+
+Added opt-in TCP details, a one-shot camera log summary, per-stage wait statistics and the missing preview and writer fields. Tests on RK3568 verified both queue-only fallback and temporary socket diagnostics. Both kernel modules were removed after testing. P35 remains installed.
+
+限时连接诊断和旧工具补项在独立候选验证。基础采样、连接详情、日志核对和主动计时保持独立。[实测结果和边界](improvement/p36-validation.md) · [过程与失败轮次](improvement/worklog.md) · [测量摘要](../evidence/2026-12-15-p36/summary.json)
+
+## P36 rollout and P37 candidate · 2026-12-15
+
+The board command and local gateway run P36. Both kernel modules are staged for manual use and remain unloaded. P37 is a separate, time-limited player-side diagnostic. Ordinary Linux and ARM64 collector builds remain byte-for-byte identical to the corresponding P36 builds.
+
+[P36 正式发布](improvement/p36-deployment.md)已完成版本核对、业务保护和兼容验证。[P37 独立候选](improvement/p37-validation.md)已验证离线报头分析、限时抓包、五组隔离对照、实板供流和自动退出。[过程记录](improvement/worklog.md)保留失败轮次。
+
+## P38 player timeline · 2026-12-15
+
+[Independent validation](improvement/p38-validation.md) links sender and receiver metadata by connection and byte range. The controlled fixture decoded 600 access units across two runs. The live service exposed no matching sender records. P36 remains deployed.
+
+[P38 验收](improvement/p38-validation.md)覆盖受控双端、慢读恢复、历史复算和实板正常供流。[样本与命令](../evidence/2026-12-15-p38/README.md)可核对两路相同 RTP 序号对应不同源帧的案例。
+
+## P37 / P38 正式集成 · 2026-12-15
+
+[SSRC 修正后的正式复测和回退](improvement/p38-release.md)覆盖播放端按需采集、板端离线分析、网关和新相机服务。两次实板接入共核对 4195 个 RTP 包，SSRC 不一致为零。新录像事件交付未测。
+
+## P38 稳定版现场诊断 · 2026-12-15
+
+[环缓存覆盖、播放器断开与历史慢读](improvement/p38-stable.md)记录两次实板正常接入和一次离线复算。52 个发布项与清单一致，维持基础模式。

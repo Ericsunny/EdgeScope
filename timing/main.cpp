@@ -1,3 +1,4 @@
+#include "active.hpp"
 #include "window.hpp"
 #include "guard.hpp"
 #include "camera.hpp"
@@ -265,6 +266,7 @@ int main(int argc,char** argv) try {
         std::string(argv[3])!="--seconds" || (argc==6 && std::string(argv[5])!="--pipe"))
         throw std::invalid_argument("edgescope-timing (--pid PID | --camera-unit UNIT) --seconds 1..60 [--pipe]");
     for (int signo:{SIGTERM,SIGINT,SIGHUP,SIGPIPE}) std::signal(signo,halt);
+    edge::ActiveLease activeLease;
     const int duration=edge::parse_int(argv[4],1,60);
     if (std::string(argv[1])=="--pid")
         return collect(edge::parse_int(argv[2],1,2147483647),duration,argc==6,{});
@@ -275,3 +277,4 @@ int main(int argc,char** argv) try {
     std::cerr<<e.what()<<'\n';
     return 1;
 }
+#include "active.hpp"

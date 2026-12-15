@@ -1,0 +1,1 @@
+{"steady": {"frames": 2070, "age_ms": [35.436, 51.607, 52.363, 68.27], "onscreen_ms": [52.729, 66.117, 76.099, 96.114], "decode_age_ms": [25.934, 39.128, 44.097, 50.271], "longest_hold_ms": 66.222, "socket_mbps": 4.062, "source_missing": 0, "max_rtp_seq_gaps": 0, "corrupt_frames": 0, "dwm_errors": 0}}

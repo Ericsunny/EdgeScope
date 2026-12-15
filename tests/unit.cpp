@@ -523,6 +523,7 @@ static void diagnostics_test() {
     Writer w{};
     w.version=1;w.phase=2;w.generation=now;w.tid=77;w.bytes=4000;w.waiting=2;
     w.oldest=now-50000000;w.max_wait=66000000;w.observer=-1;w.saved=1;
+    w.last.first=now-10000000;w.last.initial=now-5000000;
     w.last.tid=77;w.last.count=3;w.last.total=8000000;
     auto sample=[&]{
         assert(pwrite(a,&v,sizeof v,0)==sizeof v && pwrite(b,&w,sizeof w,0)==sizeof w);
@@ -532,6 +533,8 @@ static void diagnostics_test() {
     for (const auto* s:{"\"mode\":\"PLAY\"","\"mode\":\"SETUP\"","\"send_bytes\":0",
         "\"lag_ms\":600","\"max_wait_ms\":66","\"reclaim_ms\":8","\"bytes\":4000"})
         assert(row.find(s)!=string::npos);
+    assert(View{row}["writer"]["observer"]["first_reclaim_age_ms"].value()>=10);
+    assert(View{row}["writer"]["observer"]["first_positive_age_ms"].value()>=5);
     assert(diagnostics::collect(getpid(),getppid()+1)=="null");
     // Bound the backlog exercise to this socket on the loopback interface.
     const string payload(65536,'x');
@@ -552,6 +555,39 @@ static void diagnostics_test() {
 }
 
 #include "../trace/pmu.hpp"
+#include "journal.hpp"
+static void migration_test() {
+    edge::Journal j(19,30);
+    j.parse("[ 29.5] unit[19]: rtsp-ring: in=80");
+    j.parse("[ 30.5] unit[20]: rtsp-ring: in=80");
+    assert(edge::View{j.report(31)}["ring_fps_status"].text()=="missing");
+    j.parse("[ 31.5] unit[19]: rtsp-ring: in=100");
+    j.parse("[ 32.5] unit[19]: >>> 检测统计 5s: 命中 0/75");
+    assert(!edge::View{j.report(33)}["ring_fps"].present());
+    j.parse("[ 36.5] unit[19]: rtsp-ring: in=250");
+    j.parse("[ 37.5] unit[19]: >>> 检测统计 10s: 命中 15/75");
+    assert(edge::View{j.report(38)}["ring_fps"].value()==30);
+    assert(edge::View{j.report(38)}["hit_pct"].value()==20);
+    assert(edge::View{j.report(51)}["ring_fps_status"].text()=="stale");
+    j.parse("[ 41.5] unit[19]: rtsp-ring: in=1");
+    assert(!edge::View{j.report(42)}["ring_fps"].present());
+    assert(!edge::View{j.report(42,"changed")}["hit_pct"].present());
+    edge::Panel panel;
+    auto show=[&](const string& clients) {
+        string input="{\"camera\":{\"frame\":{},\"diagnostics\":{\"clients\":["+clients+"]}}}";
+        string text;
+        for (auto& line:panel.lines({input})) {
+            if (line.find("RTSP ")==3 || line.find("     ")==0) assert(line.size()<=80);
+            text+=line+'\n';
+        }
+        return text;
+    };
+    for (auto row:{"",R"({"mode":"SETUP","fd":7})",R"({"mode":"changed","fd":7})"})
+        assert(show(row).find("evict")==string::npos);
+    auto out=show(R"({"mode":"PLAY","fd":7,"outside":true,"skip":0,"evict":13})");
+    assert(out.find("outside  skip 0  evict 13")!=string::npos && out.find("Send-Q - B")!=string::npos);
+    assert(show(R"({"mode":"PLAY","fd":7,"frames":0,"lag_ms":0,"skip":0,"evict":0})").find("0 fr  lag 0 ms")!=string::npos);
+}
 int main() {
     edge::GroupCount pmu{2,200,100,1200,600};
     assert(pmu.usable() && pmu.scaled(pmu.cycles)==2400);
@@ -562,6 +598,7 @@ int main() {
     assert(!pmu.usable());
     pmu.running=201;
     assert(!pmu.usable());
+    migration_test();
     view_test();
     rollup_test();
     activity_test();

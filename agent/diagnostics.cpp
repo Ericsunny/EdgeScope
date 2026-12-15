@@ -82,6 +82,8 @@ string observer(const Writer& w,const string& proc,uint64_t t) {
     x.add("requested_ms",to_string(k.requested));
     x.add("unpaired",to_string(k.unpaired));
     x.add("memcg",to_string(k.memcg));
+    x.add("first_reclaim_age_ms",k.first && t>=k.first?number((t-k.first)/1e6):"null");
+    x.add("first_positive_age_ms",k.initial && t>=k.initial?number((t-k.initial)/1e6):"null");
     x.add("saved",w.saved?"true":"false");
     return x.str();
 }
@@ -105,11 +107,11 @@ string writer(const string& proc,const string& path,const string& name) {
     string stats=observer(w,proc,t);
     Writer check{};
     if (stats!="null" && (!snapshot(path,name,check) || check.generation!=w.generation ||
-        check.tid!=w.tid || check.observer!=w.observer)) stats="null";
+        check.tid!=w.tid || check.observer!=w.observer || check.saved!=w.saved)) stats="null";
     o.add("observer",stats);
     return o.str();
 }
-string preview(const string& proc,const string& path,const string& name) {
+string preview(const string& proc,const string& path,const string& name,int pid,Links* links) {
     Preview v{};
     if (!snapshot(path,name,v) || v.count>10 || !v.sample || now()-v.sample>=2000000000) return "null";
     Queues tx;
@@ -134,6 +136,7 @@ string preview(const string& proc,const string& path,const string& name) {
             if (check.rows[k].fd==c.fd && check.rows[k].stream==c.stream &&
                 check.rows[k].play==c.play) same=true;
         same=same && key.compare(0,8,"socket:[")==0 && key==link(proc+"/fd/"+to_string(c.fd));
+        if (links && same) links->peers[{pid,c.fd}]={key,c.stream,c.play,i};
         Object item;
         item.add("fd",to_string(c.fd));
         item.add("mode",quote(!same?"changed":c.play?"PLAY":"SETUP"));
@@ -166,7 +169,7 @@ void queues(std::istream& input,Queues& tx) {
     }
 }
 
-string collect(int recorder,int owner) {
+string collect(int recorder,int owner,Links* links) {
     const string proc="/proc/"+std::to_string(recorder);
     auto start=birth(proc,owner);
     if (!start) return "null";
@@ -180,10 +183,14 @@ string collect(int recorder,int owner) {
         if (!digits(fd)) continue;
         auto path=proc+"/fd/"+fd;
         auto name=link(path);
-        if (name==a) clients=preview(proc,path,a);
+        if (name==a) clients=preview(proc,path,a,recorder,links);
         if (name==b) write=writer(proc,path,b);
     }
-    if (birth(proc,owner)!=start) return "null";
+    if (links && clients=="null") links->peers.clear();
+    if (birth(proc,owner)!=start) {
+        if (links) links->peers.clear();
+        return "null";
+    }
     Object out;
     out.add("clients",clients);
     out.add("writer",write);
