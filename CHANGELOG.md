@@ -27,15 +27,15 @@ over SSH and serves a browser dashboard.
   multiple tabs share one collector, released after the last tab closes.
 - Offline comparison tool (`tools/report.mjs`) with regression rules that
   return a non-zero exit code when a metric regresses beyond its threshold.
-- MIT license, `VERSION` file as the single version source, and a tag-driven
-  release workflow producing linux-arm64 / linux-x86_64 agent tarballs, a
-  workstation tarball, and `SHA256SUMS`.
+- MIT license and `VERSION` file as the single version source; all three
+  binaries and the gateway support `--version` (injected from `VERSION` at
+  build time). The local collector path can be set with
+  `EDGESCOPE_AGENT_PATH`, falling back to the in-tree build and then a
+  packaged `bin/edgescope`.
 
 ### Known limitations
 
 - Verified on x86_64 and RK3568 only; RK3588 and other SoCs are not claimed.
-- The three binaries do not yet support `--version`; use the `VERSION` file
-  in the release tarball to identify a build.
 - `edgescope-trace` needs perf access and `edgescope-timing` needs tracefs
   access and target symbols; permission failures are reported, not hidden.
 - The gateway binds loopback only and has no multi-user authentication; do

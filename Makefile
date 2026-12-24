@@ -1,6 +1,8 @@
 CXX ?= c++
 BUILD ?= build
 CPPFLAGS += -Iagent
+EDGESCOPE_VERSION := $(shell cat VERSION 2>/dev/null || echo 0.0.0-dev)
+CPPFLAGS += -DEDGESCOPE_VERSION='"$(EDGESCOPE_VERSION)"'
 CXXFLAGS ?= -O2
 FLAGS = -std=c++17 -Wall -Wextra -Wpedantic -pthread
 HEADERS = $(wildcard agent/*.hpp) trace/pmu.hpp

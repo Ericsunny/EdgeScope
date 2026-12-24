@@ -1,4 +1,5 @@
 #include "active.hpp"
+#include "version.hpp"
 #include "window.hpp"
 #include "guard.hpp"
 #include "camera.hpp"
@@ -255,6 +256,9 @@ int collect(int pid,int duration,bool piped,const string& unit,bool passive=fals
 } // namespace
 
 int main(int argc,char** argv) try {
+    if (argc==2 && (std::string(argv[1])=="--version" || std::string(argv[1])=="-V")) {
+        std::cout<<"edgescope-timing "<<edge::version<<"\n"; return 0;
+    }
     if ((argc==3 || (argc==5 && std::string(argv[3])=="--seconds")) &&
         std::string(argv[1])=="--check-camera") {
         int pid=edge::camera_worker(edge::Files{},argv[2]);
