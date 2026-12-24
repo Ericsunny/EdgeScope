@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "version.hpp"
 #include "modules.hpp"
 #include "tcp.hpp"
 #include "journal.hpp"
@@ -234,6 +235,9 @@ int run(const Options& opt,Hub* hub) {
 
 int main(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--help")) { usage(); return 0; }
+    if (argc == 2 && (!std::strcmp(argv[1], "--version") || !std::strcmp(argv[1], "-V"))) {
+        std::cout << "edgescope " << edge::version << "\n"; return 0;
+    }
     if (argc==2 && !std::strcmp(argv[1],"--list-modules")) { std::cout<<available_modules<<'\n'; return 0; }
     std::signal(SIGINT, stop);
     std::signal(SIGTERM, stop);

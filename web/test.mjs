@@ -5,8 +5,15 @@ import { PassThrough } from 'node:stream'
 import { request } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
-import { profiles, point, Relay, modules } from './relay.mjs'
+import { profiles, point, Relay, modules, localAgentPath } from './relay.mjs'
 import { createMonitor, port, createBookmark, bookmarkPort } from './server.mjs'
+
+test('local agent path honors EDGESCOPE_AGENT_PATH, then in-tree, then packaged bin',()=>{
+  assert.equal(localAgentPath({EDGESCOPE_AGENT_PATH:'/opt/es/edgescope'},()=>false),'/opt/es/edgescope')
+  assert.match(localAgentPath({},()=>true),/\/build\/edgescope$/)
+  assert.match(localAgentPath({},p=>p.endsWith('/bin/edgescope')),/\/bin\/edgescope$/)
+  assert.match(localAgentPath({},()=>false),/\/build\/edgescope$/)
+})
 
 test('camera details are automatic by default and can be forced on native sources',()=>{
   const base={id:'c',label:'Camera',ssh:'test-board',binary:'/opt/edgescope',target:{pid:21},camera:'native'}

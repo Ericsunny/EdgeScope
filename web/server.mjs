@@ -91,8 +91,13 @@ export function createMonitor(devices, factory=profile=>new Relay(profile)) {
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
+  if (args.length===1 && (args[0]==='--version' || args[0]==='-V')) {
+    let version='0.0.0-dev'
+    try { version=readFileSync(new URL('../VERSION',import.meta.url),'utf8').trim() || version } catch {}
+    console.log('edgescope-gateway '+version)
+  } else {
   if (args.length && (args.length!==2 || args[0]!=='--config'))
-    throw Error('Usage: node web/server.mjs [--config devices.json]')
+    throw Error('Usage: node web/server.mjs [--config devices.json] [--version]')
   const config = args.length ? JSON.parse(readFileSync(args[1],'utf8').replace(/^\uFEFF/,''))
     : {devices:[{id:'linux',label:'Local Linux',local:true}]}
   const server=createMonitor(profiles(config))
@@ -108,3 +113,4 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   process.once('SIGINT',server.shutdown)
   process.once('SIGTERM',server.shutdown)
 }
+  }

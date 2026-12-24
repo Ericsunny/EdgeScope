@@ -2,6 +2,7 @@ import {Impact} from './impact.mjs'
 import {Camera} from './camera.mjs'
 import {Growth} from './growth.mjs'
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { StringDecoder } from 'node:string_decoder'
@@ -9,7 +10,19 @@ import { StringDecoder } from 'node:string_decoder'
 export const modules=Object.freeze('threads,switches,io,fd,pss,devices,clients,tcp,gpu,bsp'.split(','))
 const simple = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/
 const safePath = /^\/[A-Za-z0-9_./-]+$/
-const localAgent = fileURLToPath(new URL('../build/edgescope', import.meta.url))
+// Local collector resolution, in order: EDGESCOPE_AGENT_PATH, the in-tree
+// build output (source checkout), then an installed binary next to the
+// workstation package (../bin/edgescope from a release tarball).
+// A profile's explicit `binary` still wins over all of these.
+export function localAgentPath(env=process.env, exists=existsSync) {
+  if (env.EDGESCOPE_AGENT_PATH) return env.EDGESCOPE_AGENT_PATH
+  const inTree = fileURLToPath(new URL('../build/edgescope', import.meta.url))
+  if (exists(inTree)) return inTree
+  const packaged = fileURLToPath(new URL('../bin/edgescope', import.meta.url))
+  if (exists(packaged)) return packaged
+  return inTree
+}
+const localAgent = localAgentPath()
 
 // A profile belongs to the local operator. The browser only supplies its ID.
 // SSH runs a remote shell even when local spawn() has shell:false. Keep each
