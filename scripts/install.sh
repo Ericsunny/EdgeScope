@@ -9,13 +9,18 @@ PREFIX="${PREFIX:-/usr/local}"
 SRC_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 BIN_DIR="$PREFIX/bin"
 
-mkdir -p "$BIN_DIR"
-for name in edgescope edgescope-trace edgescope-timing; do
+programs="edgescope edgescope-trace edgescope-timing"
+for name in $programs; do
     src="$SRC_DIR/bin/$name"
     if [ ! -f "$src" ]; then
         echo "missing $src (run this from an extracted release tarball)" >&2
         exit 1
     fi
+done
+
+mkdir -p "$BIN_DIR"
+for name in $programs; do
+    src="$SRC_DIR/bin/$name"
     tmp="$BIN_DIR/.$name.tmp.$$"
     cp "$src" "$tmp"
     chmod 0755 "$tmp"

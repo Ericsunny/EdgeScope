@@ -12,7 +12,7 @@ CORE = $(filter-out agent/main.cpp,$(wildcard agent/*.cpp))
 all: $(BUILD)/edgescope $(BUILD)/edgescope-trace $(BUILD)/edgescope-timing
 
 TIMING_CORE = agent/system.cpp agent/camera.cpp agent/diagnostics.cpp
-$(BUILD)/edgescope-timing: timing/main.cpp timing/window.hpp timing/guard.hpp timing/worker.hpp timing/elf.hpp $(TIMING_CORE) $(HEADERS) | $(BUILD)
+$(BUILD)/edgescope-timing: timing/main.cpp timing/window.hpp timing/guard.hpp timing/worker.hpp timing/elf.hpp $(TIMING_CORE) $(HEADERS) VERSION | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< $(TIMING_CORE) $(LDFLAGS) -o $@
 
 $(BUILD)/timing-target: tests/timing-target.cpp | $(BUILD)
@@ -21,13 +21,13 @@ $(BUILD)/timing-target: tests/timing-target.cpp | $(BUILD)
 $(BUILD):
 	mkdir -p $@
 
-$(BUILD)/edgescope: agent/main.cpp $(CORE) $(HEADERS) | $(BUILD)
+$(BUILD)/edgescope: agent/main.cpp $(CORE) $(HEADERS) VERSION | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< $(CORE) $(LDFLAGS) -o $@
 
 $(BUILD)/tests: tests/unit.cpp timing/worker.hpp $(CORE) $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< $(CORE) $(LDFLAGS) -o $@
 
-$(BUILD)/edgescope-trace: trace/main.cpp agent/system.cpp $(HEADERS) | $(BUILD)
+$(BUILD)/edgescope-trace: trace/main.cpp agent/system.cpp $(HEADERS) VERSION | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $< agent/system.cpp $(LDFLAGS) -o $@
 
 $(BUILD)/activity: tests/activity.cpp | $(BUILD)
