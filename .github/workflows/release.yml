@@ -1,0 +1,101 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release.yml]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            machine: x86_64
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check version and build native programs
+        run: |
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          make -j2 LDFLAGS="-static-libstdc++ -static-libgcc"
+      - name: Package and test extracted files
+        run: |
+          agent="edgescope-agent-$VERSION-linux-$ARCH"
+          mkdir -p dist "$agent/bin" "$agent/scripts"
+          cp VERSION LICENSE "$agent/"
+          install -m755 scripts/install.sh "$agent/scripts/"
+          programs="edgescope edgescope-trace edgescope-timing"
+          for name in $programs; do
+            install -m755 "build/$name" "$agent/bin/"
+          done
+          tar czf "dist/$agent.tar.gz" "$agent"
+          stage=$(mktemp -d)
+          tar xzf "dist/$agent.tar.gz" -C "$stage"
+          export PREFIX="$stage/prefix"
+          "$stage/$agent/scripts/install.sh"
+          for name in $programs; do
+            test "$("$PREFIX/bin/$name" --version)" = "$name $VERSION"
+          done
+          "$PREFIX/bin/edgescope" --count 1 >/dev/null
+          make uninstall
+          if [[ "$ARCH" == x86_64 ]]; then
+            workstation="edgescope-workstation-$VERSION"
+            mkdir "$workstation"
+            cp -R VERSION LICENSE README*.md package.json web tools examples "$workstation/"
+            tar czf "dist/$workstation.tar.gz" "$workstation"
+            tar xzf "dist/$workstation.tar.gz" -C "$stage"
+            test "$(node "$stage/$workstation/web/server.mjs" --version)" = "edgescope-gateway $VERSION"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          merge-multiple: true
+          path: dist
+      - name: Verify archives and generate checksums
+        working-directory: dist
+        run: |
+          set -- *.tar.gz
+          test "$#" = 3
+          for archive in "$@"; do tar tzf "$archive" >/dev/null; done
+          sha256sum "$@" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Attach files to published release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY"
