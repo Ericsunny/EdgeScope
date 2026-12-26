@@ -1,4 +1,5 @@
 import {T,setupLanguage} from './locale.mjs'
+import {framePanel} from './frame-panel.mjs'
 import {fields,parse,compare,compareAll,statistics,incidents,replay} from './stats.mjs'
 const $=id=>document.getElementById(id)
 const put=(id,text)=>$(id).textContent=text
@@ -184,7 +185,9 @@ function draw(){
     put('info',T('目标机单调时间　')+p.sourceNs+' → '+p.readyNs+' → '+p.acceptNs+T(' ns。每个采样点对应最近一次有效结果。'))
   }
 }
+const refreshFrames=framePanel()
 setupLanguage(()=>{
+  refreshFrames()
   if(A){
     const selected=$('metric').value
     labels()
