@@ -32,7 +32,9 @@ node web/server.mjs --config web/config.example.json
 
 Open [Offline analysis](http://127.0.0.1:18369/analysis.html?lang=en) directly. Load `examples/a.csv` as A and `examples/b.csv` as B. Choose **Result age** and **P95**, leave the allowed regression at **5%** and set the minimum samples per group to **3**. The page processes files in the browser without contacting a device. Press Ctrl+C to stop the gateway.
 
-To use the same rule in CI, run this from the extracted workstation directory in a fresh shell.
+For a single evrec recording, use [Perfetto frame diagnostics](docs/frames.md) in the source checkout. Pair the main and side CSVs in the offline page or run `node tools/frames.mjs --help`. Follow a result back to its source and inspect concurrent buffer holds. The [synthetic example](examples/frame-pair/) needs no device.
+
+To use the same A/B rule in CI, run this from the extracted workstation directory in a fresh shell.
 
 ```sh
 node tools/report.mjs examples/a.csv examples/b.csv --rule age_ms:p95:lower:5:3

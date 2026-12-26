@@ -30,6 +30,8 @@ export function createMonitor(devices, factory=profile=>new Relay(profile)) {
   for (const [name,mime] of [['index.html','text/html'],['style.css','text/css'],
       ['locale.mjs','text/javascript'],['app.js','text/javascript'],['logo.svg','image/svg+xml'],
       ['analysis.html','text/html'],['analysis.mjs','text/javascript'],
+      ['frame-pair.mjs','text/javascript'],['frame-trace.mjs','text/javascript'],
+      ['frame-panel.mjs','text/javascript'],
       ['stats.mjs','text/javascript'],['analysis.css','text/css']]) {
     const file = readFileSync(new URL('./public/'+name,import.meta.url))
     assets.set(name==='index.html'?'/':'/'+name,{file,mime})

@@ -13,6 +13,43 @@
   <div class="row"><div><h1>离线分析</h1><p>文件在浏览器中处理，分析页不连接设备。支持看板 CSV 或调度追踪 NDJSON，每份最多 16 MiB。</p></div>
     <div class="actions"><button id="clear">清除对照</button><button id="save" disabled>导出 JSON 报告</button></div></div>
   <p>还可导入相机逐帧 CSV，按轮次与帧号查看完成间隔。</p>
+  <details class="panel" id="pair">
+    <summary>Perfetto 逐帧诊断 · 主路与副路</summary>
+    <p>选择同一次采集的文件，可用 gzip。每份解压前后最多 4 MiB。以下输入独立于 A/B 对照。</p>
+    <div class="half">
+      <label class="file">main.csv<input type="file" id="pairMain" accept=".csv,.gz"></label>
+      <label class="file">main.csv.side.csv<input type="file" id="pairSide" accept=".csv,.gz"></label>
+      <label class="file">main.csv.meta<input type="file" id="pairMeta" accept=".meta,.json,.gz"></label>
+      <label class="file">observed.json<input type="file" id="pairWindow" accept=".json,.gz"></label>
+    </div>
+    <p>元数据和窗口文件可选。源时间范围为左闭右开，手动填写与 observed.json 二选一。留空分析全部。</p>
+    <div class="settings">
+      <label>起始 ns <input id="pairFrom" inputmode="numeric" size="18"></label>
+      <label>结束 ns <input id="pairTo" inputmode="numeric" size="18"></label>
+      <label>就绪到采纳 ≥ ms <input type="number" min="0" step="any" value="10" id="pairTail"></label>
+    </div>
+    <div class="settings">
+      <label>聚焦帧 <input id="pairFocus" size="14" placeholder="epoch:driver"></label>
+      <label><input type="checkbox" id="pairOnly"> 仅长尾</label>
+      <label>前后各几帧 <input type="number" id="pairRadius" value="2" min="0" max="64"></label>
+      <button id="pairRun">分析双路</button>
+    </div>
+    <p id="pairStatus" role="status"></p>
+    <div id="pairView" hidden>
+      <div class="settings">
+        <button id="pairNext">下一处长尾</button>
+        <button id="pairTrace">导出 Perfetto</button>
+        <button id="pairReport">导出逐帧 JSON</button>
+      </div>
+      <p>汇总覆盖源窗口。表格与导出按聚焦条件筛选，附带必要的主路持有帧。时间重叠只能提示排查方向。</p>
+      <div class="scroll"><table>
+        <thead><tr><th>轮次 / 驱动帧</th><th>主帧号</th><th>状态</th><th>代次 / 序号</th>
+        <th>主路持有 ms</th><th>源到就绪 ms</th><th>就绪到采纳 ms</th><th>年龄 ms</th><th>就绪时持有</th></tr></thead>
+        <tbody id="pairRows"></tbody>
+      </table></div>
+      <div class="settings"><button id="pairPrevPage">上一页</button><span id="pairPage"></span><button id="pairNextPage">下一页</button></div>
+    </div>
+  </details>
   <div class="half">
     <label class="panel file">A　基线窗口<input type="file" id="a" accept=".csv,.ndjson"><span id="an">先选择一份采样记录</span></label>
     <label class="panel file">B　对照窗口<input type="file" id="b" accept=".csv,.ndjson"><span id="bn">可选，使用同类型记录</span></label>

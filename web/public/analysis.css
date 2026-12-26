@@ -1,3 +1,14 @@
+#pair summary{font-weight:650;cursor:pointer;color:var(--ink)}
+#pair .half{margin:14px 0}
+#pair p{line-height:1.6;overflow-wrap:anywhere}
+#pairStatus{white-space:pre-line;font-variant-numeric:tabular-nums}
+#pairStatus[data-error=true]{color:#b33213}
+#pairRun{background:#08766c;color:white}
+#pairView .scroll{overflow:auto}
+#pairRows td{white-space:nowrap;font-variant-numeric:tabular-nums}
+#pairRows tr[data-tail=true]{background:#fff3de}
+#pairRows tr[aria-current=true]{outline:2px solid #07847a;outline-offset:-2px}
+#pair button:disabled{opacity:.55;cursor:default}
 header{background:#122138;color:white}header a{color:#84eddb}header .brand{color:white}
 main{max-width:1150px;margin:0 auto}.row,.settings,#pick{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .row{justify-content:space-between}.file{display:grid;gap:10px;font-weight:600}.file span{font-size:12px;color:#597187;font-weight:400}

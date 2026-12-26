@@ -69,6 +69,8 @@ Linux 构建还会生成 `build/edgescope-trace`。例如 `build/edgescope-trace
 
 在网关运行时打开[离线分析页](http://127.0.0.1:18369/analysis.html)。可读一份看板 CSV 或一份完整的调度事件 NDJSON，再选同类记录对照。文件在本地浏览器解析。
 
+源码版还提供 [Perfetto 逐帧诊断](docs/frames.md)。选择同一次 evrec 采集的主路和副路 CSV，追溯检测结果的源帧，查看就绪时主路持有的缓冲，导出原生时间线和 JSON。可先用[四帧合成示例](examples/frame-pair/)练习。无需网关的命令行入口为 `node tools/frames.mjs --help`。
+
 `node tools/report.mjs examples/a.csv examples/b.csv --rule age_ms:p95:lower:5:3` 用两组教学数据验证回退判定。每组至少 3 点，年龄 P95 越低越好，最多回退 5%。示例从 40 增到 45 ms，超限返回 1。省略规则只输出 JSON 报告。[统计说明](docs/metrics.md)
 
 ## 本地安装与卸载
